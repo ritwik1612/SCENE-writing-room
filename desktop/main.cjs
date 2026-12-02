@@ -2,12 +2,12 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, protocol } = require('electron');
+const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
 
 const origin = 'scene://writing-room';
 const webDirectory = path.join(__dirname, '..', 'web');
 const files = new Set([
-  'index.html', 'app.js', 'drafts.js', 'project-export.js',
+  'index.html', 'app.js', 'drafts.js', 'project-export.js', 'story.js',
   'style.css', 'typewriter.css', 'scene.css', 'studio.css', 'scene-logo.png'
 ]);
 
@@ -42,7 +42,14 @@ function openWritingRoom() {
     }
   });
   window.once('ready-to-show', () => window.show());
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const link = new URL(url);
+    if (link.origin === 'https://commons.wikimedia.org' &&
+        (link.pathname.startsWith('/wiki/File:') || link.pathname === '/wiki/Special:MediaSearch')) {
+      shell.openExternal(link.href).catch(console.error);
+    }
+    return { action: 'deny' };
+  });
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.on('will-redirect', event => event.preventDefault());
   window.loadURL(origin + '/');

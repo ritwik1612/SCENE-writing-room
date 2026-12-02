@@ -123,8 +123,9 @@ const live=(label)=>{const t=$('#toast');t.textContent=label;clearTimeout(toastT
 function save(now=false){
  clearTimeout(dirtyTimer);
  $('#save-status').textContent='Saving…';
- const persist=()=>{try{localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(libraryKey,JSON.stringify(library));$('#save-status').textContent='Saved locally';}catch{$('#save-status').textContent='Storage full';live('Storage is full. Export a project backup.');}};
- if(now)persist();else dirtyTimer=setTimeout(persist,350);
+ const persist=()=>{try{localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(libraryKey,JSON.stringify(library));$('#save-status').textContent='Saved locally';return true;}catch{$('#save-status').textContent='Storage full';live('Storage is full. Export a project backup.');return false;}};
+ if(now)return persist();
+ dirtyTimer=setTimeout(persist,350);
 }
 function checkpoint(){undoStack.push(JSON.stringify(data));if(undoStack.length>24)undoStack.shift();redoStack=[];}
 function change(fn,shouldRender=true){checkpoint();fn();save();if(shouldRender)render();}
@@ -147,6 +148,15 @@ function applyTheme(dark){
  button.querySelector('.theme-label').textContent=dark?'Light mode':'Dark mode';
 }
 applyTheme(localStorage.getItem('scene.theme')==='dark');
+document.documentElement.toggleAttribute('data-white-page',localStorage.getItem('scene.white-page')==='true');
+let paperBrightness=100;
+function applyPaperBrightness(value){
+ paperBrightness=Math.max(50,Math.min(150,Number(value)||100));
+ const style=document.documentElement.style;
+ style.setProperty('--paper-shift',Math.abs(paperBrightness-100)/2+'%');
+ style.setProperty('--paper-light',paperBrightness>=100?'white':'black');
+}
+applyPaperBrightness(localStorage.getItem('scene.paper-brightness'));
 function openLibrary(){
  if(view!=='home'){
   save(true);
@@ -250,7 +260,9 @@ function renderWrite(){
  const blocks=data.scenes.map((s,i)=>'<section class="script-scene" id="scene-'+s.id+'">'+line(s,{id:'heading-'+s.id,type:'scene',text:s.slug},i)+s.body.map(l=>line(s,l,i)).join('')+'</section>').join('');
  const typeStrip=Object.entries(types).map(([key,label],index)=>'<button class="format-key" data-action="format" data-format="'+key+'" aria-pressed="false" title="'+label+' (Alt+'+(index+1)+')">'+esc(label)+'</button>').join('');
  if(sub==='Drafts'){renderDrafts();return;}
- $('#work').innerHTML=frame(writingTabs,actions)+'<div class="toolbar screenplay-toolbar"><div class="bar-left">'+iconBtn('undo','undo','Undo')+iconBtn('redo','redo','Redo')+'</div><div class="format-strip" role="group" aria-label="Screenplay formatting">'+typeStrip+'</div><div class="bar-right"><button data-action="zoom-out" aria-label="Zoom out">−</button><span id="zoom-value">'+zoom+'%</span><button data-action="zoom-in" aria-label="Zoom in">+</button><span class="vline trim"></span>'+btn('file','print-script','Print','mini trim')+'</div></div><div class="paper-scroll"><div class="paper-top">'+btn('file','show-drafts',data.draft||'Draft','draft-label')+'<span>Screenplay</span></div><article class="paper" style="zoom:'+(zoom/100)+'" aria-label="Screenplay editor"><div class="page-no">1.</div>'+blocks+'</article></div>';
+ const whitePage=btn('file','white-page','White page','mini white-page-button','aria-pressed="'+document.documentElement.hasAttribute('data-white-page')+'"');
+ const brightness='<label class="paper-brightness"><span>Page brightness</span><input type="range" id="paper-brightness" min="50" max="150" step="5" value="'+paperBrightness+'"></label>';
+ $('#work').innerHTML=frame(writingTabs,actions)+'<div class="toolbar screenplay-toolbar"><div class="bar-left">'+iconBtn('undo','undo','Undo')+iconBtn('redo','redo','Redo')+'</div><div class="format-strip" role="group" aria-label="Screenplay formatting">'+typeStrip+'</div><div class="bar-right">'+whitePage+brightness+'<button data-action="zoom-out" aria-label="Zoom out">−</button><span id="zoom-value">'+zoom+'%</span><button data-action="zoom-in" aria-label="Zoom in">+</button><span class="vline trim"></span>'+btn('file','print-script','Print','mini trim')+'</div></div><div class="paper-scroll"><div class="paper-top">'+btn('file','show-drafts',data.draft||'Draft','draft-label')+'<span>Screenplay</span></div><article class="paper" style="zoom:'+(zoom/100)+'" aria-label="Screenplay editor"><div class="page-no">1.</div>'+blocks+'</article></div>';
  syncFormatKeys(document.querySelector('[data-line="'+CSS.escape(selectedLine||'heading-'+selected)+'"]')?.dataset.type||'scene');
 }
 function syncFormatKeys(type){
@@ -308,8 +320,9 @@ function renderBoard(inWrite=false){
  $('#work').innerHTML=frame(inWrite?writingTabs:['Scene board'])+section('Scene board','Move scenes between writing stages.',btn('plus','add-scene','New scene','primary'),board);
 }
 function renderCast(){
- const content='<div class="card-grid">'+data.characters.map(c=>'<article class="card"><span class="initials">'+esc(c.name.split(' ').map(p=>p[0]).slice(0,2).join(''))+'</span><h3>'+esc(c.name)+'</h3><span class="pill cast">'+esc(c.role)+'</span><p>'+esc(c.bio)+'</p><div class="card-actions">'+btn('edit','edit-cast','Edit character','mini','data-id="'+c.id+'"')+'</div></article>').join('')+'</div>';
- $('#work').innerHTML=frame(['Characters'])+section('Characters','Build the people in your story.',btn('plus','add-cast','New character','primary'),content);
+ const cards=data.characters.map(characterCard).join('');
+ const content=cards?'<div class="card-grid cast-grid">'+cards+'</div>':'<p class="empty">No characters yet.</p>';
+ $('#work').innerHTML=frame(['Characters'])+section('Characters','Character profiles and casting references.',btn('plus','add-cast','New character','primary'),content);
 }
 function table(head,rows){return '<div class="table-wrap"><table><thead><tr>'+head.map(n=>'<th>'+n+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';}
 const tr=(...cols)=>'<tr>'+cols.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
@@ -366,8 +379,9 @@ function renderNotes(revisions=false){
  const a=revisions?data.revisions:data.notes;
  const cards=a.map(n=>{
   const key='data-id="'+esc(n.id)+'"';
-  const actions=revisions?btn('copy','branch-revision','Branch snapshot','outline-button',key)+btn('undo','restore','Restore snapshot','mini',key):btn('edit','edit-note','Edit note','mini',key);
-  return '<article class="card"><h3>'+esc(n.title)+'</h3><p class="plot">'+esc(revisions?n.date:n.text).replace(/\n/g,'<br>')+'</p><div class="card-actions">'+actions+'</div></article>';
+  if(!revisions)return noteCard(n);
+  const actions=btn('copy','branch-revision','Branch snapshot','outline-button',key)+btn('undo','restore','Restore snapshot','mini',key);
+  return '<article class="card"><h3>'+esc(n.title)+'</h3><p class="plot">'+esc(n.date)+'</p><div class="card-actions">'+actions+'</div></article>';
  }).join('');
  $('#work').innerHTML=frame(revisions?writingTabs:['Project notes'])+section(revisions?'Revisions':'Project notes',revisions?'Save a snapshot or use one to start a draft branch.':'Keep research, story ideas and production notes together.',btn('plus',revisions?'snapshot':'add-note',revisions?'Save snapshot':'New note','primary'),cards?'<div class="card-grid">'+cards+'</div>':'<div class="empty">'+(revisions?'No snapshots yet.':'No notes yet.')+'</div>');
 }
@@ -428,14 +442,14 @@ function makeReferenceSlide(){
  const [kicker,title,copy,layout]=templates.References;
  return {id:id(),type:'References',kicker,title,copy,layout,theme:'Paper',image:'',references:[]};
 }
-async function referencePhoto(file){
+async function referencePhoto(file,maxEdge=580){
  if(!file?.size)return '';
  if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>12_000_000)throw new Error('Choose a PNG, JPEG, WebP or GIF under 12 MB.');
  const url=URL.createObjectURL(file);
  try{
   const img=new Image();img.src=url;await img.decode();
   const canvas=document.createElement('canvas');
-  const scale=Math.min(1,580/Math.max(img.width,img.height));
+  const scale=Math.min(1,maxEdge/Math.max(img.width,img.height));
   canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
   const ctx=canvas.getContext('2d');ctx.fillStyle='#e8d9b7';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
   return canvas.toDataURL('image/jpeg',.83);
@@ -587,8 +601,8 @@ function sceneDialog(s){
 function entityDialog(kind,obj,values=obj,error=''){
  const isTag=kind==='tag', isShot=kind==='shot', isDay=kind==='day';
  const s=getScene();
- const array=isTag?s.tags:isShot?data.shots:isDay?data.schedule:kind==='cast'?data.characters:data.notes;
- const title=isTag?'breakdown item':isShot?'shot':isDay?'shoot block':kind==='cast'?'character':'note';
+ const array=isTag?s.tags:isShot?data.shots:data.schedule;
+ const title=isTag?'breakdown item':isShot?'shot':'shoot block';
  let body;
  if(isTag)body=(!obj?sceneSelect(selected):'')+select('Department','kind',['Cast','Prop','Location','Equipment','Wardrobe','Makeup','SFX','Sound','Set dressing','Vehicle','Other'],obj?.kind||'Cast')+field('Item','name',obj?.name||'','text',true);
  else if(isShot){
@@ -601,8 +615,6 @@ function entityDialog(kind,obj,values=obj,error=''){
    field('Equipment','equipment',values?.equipment||'')+field('Description','description',values?.description||'','textarea',true);
  }
  else if(isDay)body=sceneSelect(obj?.scene||selected)+field('Date','date',obj?.date||'','date')+field('Call time','call',obj?.call||'07:00','time')+field('Location','location',obj?.location||'','text',true);
- else if(kind==='cast')body=field('Name','name',obj?.name||'','text',true)+field('Story role','role',obj?.role||'Supporting')+field('Character notes','bio',obj?.bio||'','textarea');
- else body=field('Title','title',obj?.title||'','text',true)+field('Note','text',obj?.text||'','textarea',true);
  formBox((obj?'Edit ':'Add ')+title,body,obj?'Save':'Add',f=>{
   if(isShot){
    const used=new Set(data.shots.filter(shot=>shot!==obj&&shot.scene===f.scene).map(shot=>shotNumberKey(shot.number)));
@@ -696,7 +708,7 @@ function exportProject(button){
  save(true);
  button.disabled=true;button.classList.add('is-busy');
  const label=button.querySelector('span');if(label)label.textContent='Packing ZIP…';
- const project=data, name=filename(), extras={pitch:pitchHtml(),budget:budgetCsvText(),fountain:fountain()};
+ const project=data, name=filename(), extras={pitch:pitchHtml(),budget:budgetCsvText(),fountain:fountain(),notes:projectNotesHtml(data)};
  setTimeout(()=>{
   try{download(name+'-project.zip',SceneProjectExport.bundle(project,extras),'application/zip');}
   catch(error){console.error('Project export failed',error);live('Could not export this project.');}
@@ -723,7 +735,7 @@ function validBackup(p){
   work(p)&&(!history||(token(history.current?.id)&&list(history.archived,d=>named(d,['title'])&&work(d))))&&
   p.slides?.length&&list(p.slides,s=>named(s,['type','kicker','title','copy','image'])&&Object.hasOwn(themes,s.theme)&&['cover','split','quote','references'].includes(s.layout)&&
    (s.references===undefined||(s.references.length<=4&&list(s.references,r=>named(r,['kind','name','film','performer','role','note','image'])&&['Actor','Character'].includes(r.kind)))))&&
-  list(p.characters,c=>named(c,['name','role','bio']))&&list(p.notes,n=>named(n,['title','text']))&&
+  list(p.characters,c=>named(c,['name','role','bio'])&&validCharacterDetails(c))&&list(p.notes,n=>named(n,['title','text'])&&validNoteBlocks(n))&&
   (p.budget===undefined||list(p.budget,b=>named(b,['department','name'])&&Number.isFinite(b.quantity)&&Number.isFinite(b.rate)&&b.quantity>=0&&b.rate>=0));
 }
 function startImport(backup=false){closeModal();const input=$('#import-file');input.accept=backup?'.json':'.fountain,.txt';input.dataset.mode=backup?'json':'fountain';input.click();}
@@ -865,6 +877,11 @@ document.addEventListener('focusin',e=>{
 });
 document.addEventListener('input',e=>{
  const n=e.target;
+ if(n.id==='paper-brightness'){
+  applyPaperBrightness(n.value);
+  localStorage.setItem('scene.paper-brightness',String(paperBrightness));
+  return;
+ }
  if(n.id==='scene-search'){search=n.value;sceneList();return;}
  if(n.id==='global-search'){renderSearch(n.value);return;}
  if(n.id==='scene-notes'){if(!lastCapture){checkpoint();lastCapture=Date.now();}getScene().notes=n.value;save();return;}
@@ -937,7 +954,12 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(cmd&&e.key.toLowerCase()==='k'&&view!=='home'){e.preventDefault();$('[data-action="search"]').click();return;}
- if(cmd&&e.key.toLowerCase()==='s'){e.preventDefault();save(true);live('Saved locally');return;}
+ if(cmd&&e.key.toLowerCase()==='s'){
+  e.preventDefault();
+  const editor=dialog.open&&dialog.querySelector('.note-editor,.story-form');
+  if(editor)editor.requestSubmit();else if(save(true))live('Saved locally');
+  return;
+ }
  if(e.altKey&&!cmd&&!dialog.open&&view==='write'&&sub==='Screenplay'&&/^Digit[1-6]$/.test(e.code)){
   e.preventDefault();setLineType(Object.keys(types)[Number(e.code.slice(-1))-1]);return;
  }
@@ -998,6 +1020,10 @@ function doAction(a,b){
  const i=b.dataset.id;
  switch(a){
  case 'home':openLibrary();break;
+ case 'white-page':{
+  const enabled=document.documentElement.toggleAttribute('data-white-page');
+  localStorage.setItem('scene.white-page',String(enabled));b.setAttribute('aria-pressed',String(enabled));break;
+ }
  case 'theme':{
   const dark=document.documentElement.dataset.theme!=='dark';
   localStorage.setItem('scene.theme',dark?'dark':'light');applyTheme(dark);break;
@@ -1051,10 +1077,10 @@ function doAction(a,b){
  case 'add-budget':budgetDialog();break;
  case 'edit-budget':budgetDialog(find(data.budget,i));break;
  case 'budget-csv':budgetCSV();break;
- case 'add-cast':entityDialog('cast');break;
- case 'edit-cast':entityDialog('cast',find(data.characters,i));break;
- case 'add-note':entityDialog('note');break;
- case 'edit-note':entityDialog('note',find(data.notes,i));break;
+ case 'add-cast':characterEditor();break;
+ case 'edit-cast':characterEditor(find(data.characters,i),b.dataset.tab);break;
+ case 'add-note':noteEditor();break;
+ case 'edit-note':noteEditor(find(data.notes,i));break;
  case 'delete-entity':{
   const list={tag:getScene().tags,shot:data.shots,day:data.schedule,cast:data.characters,note:data.notes,budget:data.budget}[b.dataset.kind];
   closeModal();if(list)change(()=>{const n=list.findIndex(x=>x.id===i);if(n>=0)list.splice(n,1);});break;}

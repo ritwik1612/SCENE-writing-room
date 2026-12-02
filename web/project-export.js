@@ -80,8 +80,13 @@ window.SceneProjectExport=(()=>{
  const titleBlock=(project,kind)=>paragraph(project.title+' - '+kind,'Title')+paragraph([project.author,project.draft].filter(Boolean).join(', '));
  function planning(project){
   const outline=project.scenes.map((s,n)=>[String(n+1),s.slug,s.status,s.synopsis||'']);
-  const cast=(project.characters||[]).map(c=>[c.name,c.role,c.bio]);
-  const notes=(project.notes||[]).map(n=>paragraph(n.title,'Heading1')+paragraph(n.text)).join('');
+  const detailLabels={behavior:'Behavior',appearance:'Physical attributes',voice:'Voice and mannerisms',motivation:'Goals and fears',backstory:'Backstory and relationships'};
+  const cast=(project.characters||[]).map(c=>[c.name,c.role,
+   [c.bio,c.casting?.actor?'Reference actor: '+c.casting.actor:'',
+    ...Object.entries(detailLabels).filter(([key])=>c.profile?.[key]).map(([key,label])=>label+': '+c.profile[key])].filter(Boolean).join('\n')]);
+  const notes=(project.notes||[]).map(n=>paragraph(n.title,'Heading1')+(n.blocks ?
+   n.blocks.map(b=>paragraph(b.type==='image'?'[Image: '+(b.text||'see Project Notes.html')+']':b.text)).join('') :
+   paragraph(n.text))).join('');
   const sceneNotes=project.scenes.filter(s=>s.notes?.trim()).map(s=>[sceneName(project,s.id),s.notes]);
   const refs=(project.slides||[]).flatMap(s=>(s.references||[]).map(r=>[r.kind+' - '+r.name,[r.film,r.performer].filter(Boolean).join(', '),r.role,r.note]));
   return docx(titleBlock(project,'Planning')+(project.logline?heading('Logline')+paragraph(project.logline):'')+
@@ -217,6 +222,7 @@ window.SceneProjectExport=(()=>{
    ['Pitch Deck.html',extras.pitch],['Budget.csv',extras.budget],['Screenplay.fountain',extras.fountain],
    ['SCENE Project Backup.json',JSON.stringify(project,null,2)]
   ];
+  if(extras.notes)entries.push(['Project Notes.html',extras.notes]);
   return zip(entries);
  }
  return {bundle,pdf};
