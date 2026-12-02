@@ -1,0 +1,12 @@
+appId: com.scene.writingroom
+productName: SCENE Writing Room
+directories:
+  output: release
+files:
+  - desktop/**/*
+  - web/**/*
+  - package.json
+win:
+  target: portable
+  signAndEditExecutable: false
+  artifactName: SCENE-Writing-Room-${version}-win-${arch}.${ext}

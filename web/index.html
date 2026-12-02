@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCENE | Screenwriting & Pre-production</title>
+<meta name="description" content="Write, break down and plan a film in one workspace.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="typewriter.css">
+<link rel="stylesheet" href="scene.css">
+<link rel="stylesheet" href="studio.css">
+<script defer src="project-export.js"></script>
+<script defer src="drafts.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="brand scene-brand" data-action="home" aria-label="SCENE home" title="Project library"><img src="scene-logo.png" alt="SCENE"></button>
+    <div class="project-header" hidden><button class="all-projects" data-action="home">Projects</button><span class="crumb-divider">/</span><span id="open-project-title"></span></div>
+    <div class="header-right" hidden><span class="saved"><i data-icon="cloud"></i><span id="save-status">Saved locally</span></span><button class="icon-button" data-action="project-settings" aria-label="Project settings" title="Project settings"><i data-icon="settings"></i></button><button class="icon-button" data-action="search" aria-label="Find in script" title="Find in script (Ctrl+K)"><i data-icon="search"></i></button><button class="primary zip-export" data-action="export-project"><i data-icon="download"></i><span>Export project</span></button><button class="icon-button export-extra" data-action="export" aria-label="Individual export options" title="Individual export options"><i data-icon="more"></i></button></div>
+    <button class="theme-switch" data-action="theme" type="button" aria-pressed="false"><span class="theme-icon" aria-hidden="true"></span><span class="theme-label">Dark mode</span></button>
+  </header>
+  <main class="library-home" id="library-home" hidden></main>
+  <div class="shell" hidden>
+    <nav class="rail" aria-label="Workspaces">
+      <div id="navigation"></div>
+      <button class="rail-button help-button" data-action="help" title="Keyboard shortcuts"><i data-icon="help"></i><span>Help</span></button>
+    </nav>
+    <aside class="navigator" id="navigator"></aside>
+    <div class="pane-grip" data-pane="navigator" role="separator" aria-label="Scene navigator width" aria-orientation="vertical" aria-controls="navigator" tabindex="0" title="Drag to resize scene navigator"></div>
+    <main class="work" id="work"></main>
+    <div class="pane-grip" data-pane="inspector" role="separator" aria-label="Scene details width" aria-orientation="vertical" aria-controls="inspector" tabindex="0" title="Drag to resize scene details"></div>
+    <aside class="inspector" id="inspector"></aside>
+  </div>
+  <footer class="statusbar" hidden><span><i data-icon="file"></i><span id="footer-context">Screenplay</span></span><span id="footer-stats"></span><span><span class="status-light"></span> Local workspace</span></footer>
+</div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<input id="import-file" type="file" accept=".fountain,.txt" hidden>
+</body></html>
