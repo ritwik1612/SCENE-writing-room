@@ -15,6 +15,9 @@
 .theme-icon {width:14px;height:14px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
 .theme-switch[aria-pressed=true] .theme-icon {transform:rotate(180deg);color:#ffad67}
 .at-home .theme-switch {margin-left:auto}
+.library-quote {max-width:570px;margin:35px 0 0;padding:2px 0 2px 15px;border-left:3px solid var(--studio-hot);color:var(--studio-ink)}
+.library-quote blockquote {margin:0 0 9px;font:italic 500 clamp(18px,3vw,23px)/1.35 Georgia,serif}
+.library-quote figcaption {font:12px/1.4 var(--type);color:var(--studio-muted)}
 .topbar {gap:11px}
 .tab {white-space:nowrap}
 .tabs {gap:clamp(7px,1.3vw,18px);min-width:0;overflow-x:auto;scrollbar-width:none}
