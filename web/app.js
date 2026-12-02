@@ -113,7 +113,7 @@ const writingTabs=['Screenplay','Drafts','Outline','Revisions'];
 const getScene=()=>data.scenes.find(s=>s.id===selected)||data.scenes[0];
 const getSlide=()=>data.slides.find(s=>s.id===slideId)||data.slides[0];
 const sceneIndex=(sid)=>data.scenes.findIndex(s=>s.id===sid);
-const number=(i)=>String(i+1).padStart(2,'0');
+const number=(i)=>String(i+1);
 const lower=(s)=>s.toLowerCase();
 const freshLine=(type='action',text='')=>({id:id(),type,text});
 const live=(label)=>{const t=$('#toast');t.textContent=label;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.textContent='',2350);};
@@ -142,7 +142,7 @@ function applyTheme(dark){
  button.setAttribute('aria-pressed',String(dark));
  button.querySelector('.theme-label').textContent=dark?'Light mode':'Dark mode';
 }
-applyTheme((localStorage.getItem('scene.theme')|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark');
+applyTheme(localStorage.getItem('scene.theme')==='dark');
 function openLibrary(){
  if(view!=='home'){
   save(true);

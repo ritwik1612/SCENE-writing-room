@@ -129,44 +129,6 @@
   :root[data-theme=dark] .paper {background:white;color:black;box-shadow:none}
   :root[data-theme=dark] .paper .line:focus {background:none}
 }
-/* Warm stock, ink and sunset accents are shared across the app chrome. */
-:root {
-  --studio-action:#a63523;
-  --studio-action-hover:#8d291c;
-  --studio-action-ink:#fff5e6;
-  --studio-action-shadow:#5d251d;
-  --studio-wash:#eed6b8;
-}
-:root[data-theme=dark] {
-  --studio-action:#c14d32;
-  --studio-action-hover:#aa3b26;
-  --studio-action-ink:#fff7ee;
-  --studio-action-shadow:#230e09;
-  --studio-wash:#513329;
-}
-.topbar {border-bottom-color:var(--studio-border);box-shadow:none}
-.all-projects,.tile-art-button,.tile-art-button svg,.clicktext,.inspect-kicker {color:var(--studio-hot)}
-.topbar .primary,.library-actions .primary,button.primary,:root[data-theme=dark] .primary:not(.zip-export) {
-  background:var(--studio-action);color:var(--studio-action-ink);border-color:var(--studio-action-shadow);
-  box-shadow:2px 2px 0 var(--studio-action-shadow);
-}
-.topbar .primary:hover,.library-actions .primary:hover,button.primary:hover,:root[data-theme=dark] .primary:hover:not(.zip-export) {
-  background:var(--studio-action-hover);color:var(--studio-action-ink);
-}
-.rail-button.active,.scene-item.active {background:var(--studio-wash);color:var(--studio-ink)}
-.rail-button.active {box-shadow:inset 3px 0 var(--studio-hot)}
-.toolbar .format-key[aria-pressed=true],:root[data-theme=dark] .toolbar .format-key[aria-pressed=true] {
-  background:var(--studio-action);color:var(--studio-action-ink);border-color:var(--studio-action-shadow);
-  box-shadow:1px 1px 0 var(--studio-action-shadow);
-}
-.dot.draft {background:#bc4b30}
-.dot.revised,.dot.done,.status-light {background:#985131}
-.shot-done svg {color:var(--studio-hot)}
-.pill.cast,.pill.prop,.pill.location,.pill.draft,.pill.revised,.pill.outlined {
-  background:var(--studio-wash);border-color:var(--studio-border);color:var(--studio-ink);
-}
-.project-tile[data-color] {--card-ink:var(--studio-hot);--card-accent:var(--studio-wash)}
-.project-card-title[data-title-type] {color:var(--studio-ink);text-shadow:none}
 .shot-type[data-shot-type=wide] {background:#f3ddbe;color:#6b3a19}
 .shot-type[data-shot-type=medium] {background:#fbb67e;color:#623016}
 .shot-type[data-shot-type=close] {background:#f7a091;color:#6e2417}

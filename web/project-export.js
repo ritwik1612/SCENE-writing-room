@@ -75,11 +75,11 @@ window.SceneProjectExport=(()=>{
  const pad=n=>String(n).padStart(2,'0');
  const sceneName=(project,sid)=>{
   const i=project.scenes.findIndex(s=>s.id===sid);
-  return i<0?'Unassigned scene':pad(i+1)+' '+project.scenes[i].slug;
+  return i<0?'Unassigned scene':String(i+1)+' '+project.scenes[i].slug;
  };
  const titleBlock=(project,kind)=>paragraph(project.title+' - '+kind,'Title')+paragraph([project.author,project.draft].filter(Boolean).join(', '));
  function planning(project){
-  const outline=project.scenes.map((s,n)=>[pad(n+1),s.slug,s.status,s.synopsis||'']);
+  const outline=project.scenes.map((s,n)=>[String(n+1),s.slug,s.status,s.synopsis||'']);
   const cast=(project.characters||[]).map(c=>[c.name,c.role,c.bio]);
   const notes=(project.notes||[]).map(n=>paragraph(n.title,'Heading1')+paragraph(n.text)).join('');
   const sceneNotes=project.scenes.filter(s=>s.notes?.trim()).map(s=>[sceneName(project,s.id),s.notes]);
@@ -102,7 +102,7 @@ window.SceneProjectExport=(()=>{
    heading('Shot list')+table([['Shot',7],['Scene',16],['Type / movement',13],['Equipment',11],['Description',15],['Status',7]],shots.map(a=>{
     const position=project.scenes.findIndex(s=>s.id===a.scene);
     const next=(indices.get(a.scene)||0)+1;indices.set(a.scene,next);
-    return [(position>=0?pad(position+1):'--')+'.'+(a.number||pad(next)),sceneName(project,a.scene),[a.size,a.move].filter(Boolean).join(', '),a.equipment||'',a.description,a.done?'Done':'Planned'];
+    return [(position>=0?String(position+1):'--')+'.'+(a.number||pad(next)),sceneName(project,a.scene),[a.size,a.move].filter(Boolean).join(', '),a.equipment||'',a.description,a.done?'Done':'Planned'];
    }))+
    heading('Budget')+paragraph('Estimated total: '+money(budget.reduce((n,b)=>n+Number(b.quantity)*Number(b.rate),0),currency))+
    table([['Department',13],['Expense',20],['Qty',7],['Rate',14],['Amount',15]],budget.map(b=>[b.department,b.name,b.quantity,money(b.rate,currency),money(b.quantity*b.rate,currency)]),[2,3,4]));
