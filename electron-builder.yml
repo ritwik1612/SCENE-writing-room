@@ -7,7 +7,17 @@ files:
   - web/**/*
   - package.json
 win:
-  target: portable
+  target:
+    - nsis
+    - portable
   icon: desktop/icon.ico
   signExecutable: false
+nsis:
+  oneClick: false
+  perMachine: true
+  allowToChangeInstallationDirectory: true
+  installerIcon: desktop/icon.ico
+  uninstallerIcon: desktop/icon.ico
+  artifactName: SCENE-Writing-Room-Setup-${version}-win-${arch}.${ext}
+portable:
   artifactName: SCENE-Writing-Room-${version}-win-${arch}.${ext}

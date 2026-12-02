@@ -29,6 +29,18 @@
 .rail-button.active svg {color:#7e241a;filter:drop-shadow(1px 1px 0 #f28e4a)}
 .navigator {container-type:inline-size}
 .compact-number {display:none}
+.scene-menu {
+  position:fixed;z-index:8;min-width:156px;padding:4px;
+  border:1px solid var(--studio-border);background:var(--studio-surface);
+  color:var(--studio-ink);box-shadow:3px 5px 12px #1f120e35;
+}
+.scene-menu-item {
+  display:flex;align-items:center;gap:9px;width:100%;padding:8px;
+  text-align:left;font:700 13px var(--type);color:inherit;
+}
+.scene-menu-item:focus-visible,.scene-menu-item:hover {background:var(--studio-soft);outline:0}
+.scene-menu-item.danger {color:var(--studio-hot)}
+.scene-menu-item:disabled {opacity:.45}
 @container (max-width:106px) {
   .navigator:has(.scene-list) .pane-title,.nav-search,.scene-list .scene-label,
   .scene-list .number,.scene-list .dot,.group-label,.navigator:has(.scene-list) .nav-foot {display:none}

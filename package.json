@@ -1,11 +1,11 @@
 {
   "name": "scene-writing-room",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "An offline screenwriting and film production app",
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win portable --x64"
+    "build:win": "electron-builder --win --x64"
   },
   "type": "commonjs",
   "devDependencies": {

@@ -170,6 +170,7 @@ function section(title,description,action,body){
  return '<div class="content-scroll"><div class="content-inner"><div class="view-top"><div><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div>'+action+'</div>'+body+'</div></div>';
 }
 function render(){
+ closeSceneMenu();
  const home=view==='home';
  $('.app').classList.toggle('at-home',home);
  for(const selector of ['.project-header','.header-right','.shell','.statusbar'])$(selector).hidden=home;
@@ -211,6 +212,25 @@ function sceneList(){
   const digits=[...n].map(d=>'<img src="digits/'+d+'.png" alt="">').join('');
   return '<button class="scene-item '+(s.id===selected?'active':'')+'" data-action="scene" data-id="'+s.id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"><span class="number">'+n+'</span><span class="compact-number" aria-hidden="true">'+digits+'</span><span class="scene-label"><strong>'+esc(s.slug||'UNTITLED SCENE')+'</strong><small>'+esc(s.synopsis||'No synopsis')+'</small></span><span class="dot '+lower(s.status)+'" title="'+esc(s.status)+'"></span></button>';
  }).join('')||'<div class="empty">No matching scenes.</div>';
+}
+function closeSceneMenu(restoreFocus=false){
+ const menu=$('#scene-menu');
+ if(menu.hidden)return;
+ menu.hidden=true;
+ if(restoreFocus)document.querySelector('.scene-item[data-id="'+CSS.escape(menu.dataset.scene)+'"]')?.focus();
+}
+function openSceneMenu(button,x,y){
+ const menu=$('#scene-menu'),sid=button.dataset.id;
+ const attributes='role="menuitem" tabindex="-1" data-id="'+esc(sid)+'"';
+ const noDelete=data.scenes.length<=1?' disabled title="A draft needs one scene"':'';
+ menu.dataset.scene=sid;
+ menu.innerHTML=btn('expand','expand-scene','Expand scene','scene-menu-item',attributes)+
+  btn('trash','delete-scene','Delete scene','scene-menu-item danger',attributes+noDelete);
+ menu.hidden=false;
+ const rect=menu.getBoundingClientRect();
+ menu.style.left=Math.max(8,Math.min(x,innerWidth-rect.width-8))+'px';
+ menu.style.top=Math.max(8,Math.min(y,innerHeight-rect.height-8))+'px';
+ menu.querySelector('button').focus({preventScroll:true});
 }
 function line(s,l,idx){
  return '<div class="line '+l.type+'" tabindex="0" contenteditable="plaintext-only" spellcheck="'+!['scene','character','transition'].includes(l.type)+'" aria-label="'+types[l.type]+'" data-line="'+l.id+'" data-scene="'+s.id+'" data-type="'+l.type+'" '+(l.type==='scene'?'data-number="'+number(idx)+'" ':'')+'data-placeholder="'+esc(types[l.type])+'">'+esc(l.text)+'</div>';
@@ -728,7 +748,7 @@ function moveScene(s,delta){
  change(()=>{[data.scenes[a],data.scenes[b]]=[data.scenes[b],data.scenes[a]];selected=s.id;});scrollScene(s.id);
 }
 function removeScene(s){
- change(()=>{data.scenes=data.scenes.filter(x=>x.id!==s.id);data.shots=data.shots.filter(a=>a.scene!==s.id);data.schedule=data.schedule.filter(a=>a.scene!==s.id);});live('Scene deleted');
+ change(()=>{data.scenes=data.scenes.filter(x=>x.id!==s.id);data.shots=data.shots.filter(a=>a.scene!==s.id);data.schedule=data.schedule.filter(a=>a.scene!==s.id);if(filter===s.id)filter='All scenes';});live('Scene deleted');
 }
 function splitSelection(node,e,s){
  const sel=window.getSelection();let offset=node.textContent.length;
@@ -795,7 +815,18 @@ for (const grip of resizeShell.querySelectorAll('.pane-grip')) {
  });
 }
 
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.toolbar'))return;if(e.target.closest('[data-action]'))lastCapture=0;});
+document.addEventListener('contextmenu',e=>{
+ const scene=e.target.closest('.scene-item');
+ if(!scene)return;
+ e.preventDefault();
+ openSceneMenu(scene,e.clientX,e.clientY);
+});
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('#scene-menu'))closeSceneMenu();
+ if(e.target.closest('.toolbar'))return;
+ if(e.target.closest('[data-action]'))lastCapture=0;
+});
+window.addEventListener('resize',()=>closeSceneMenu());
 document.addEventListener('focusin',e=>{
  const n=e.target.closest('.line');if(!n)return;
  selectedLine=n.dataset.line;lastCapture=0;
@@ -850,6 +881,26 @@ document.addEventListener('paste',e=>{
 });
 document.addEventListener('keydown',e=>{
  const cmd=e.ctrlKey||e.metaKey;
+ const scene=e.target.closest('.scene-item');
+ if(scene&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){
+  e.preventDefault();
+  const rect=scene.getBoundingClientRect();
+  openSceneMenu(scene,rect.left,rect.bottom);
+  return;
+ }
+ if(e.target.closest('#scene-menu')){
+  if(e.key==='Escape'||e.key==='Tab'){
+   if(e.key==='Escape')e.preventDefault();
+   closeSceneMenu(true);
+  }else if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const items=Array.from($('#scene-menu').querySelectorAll('button:not(:disabled)'));
+   const current=items.indexOf(e.target);
+   const next=e.key==='Home'?0:e.key==='End'?items.length-1:(current+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+   items[next].focus();
+  }
+  return;
+ }
  if(dialog.classList.contains('present')&&dialog.open){
   if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();presentation(presentIndex+1);}
   if(e.key==='ArrowLeft'){e.preventDefault();presentation(presentIndex-1);}
@@ -897,9 +948,9 @@ document.addEventListener('drop',e=>{
 function help(){
  const format=Object.values(types).map((label,i)=>['Alt + '+(i+1),label]);
  const groups=[
-  ['Screenplay',[['Enter','Split the current line. After a character cue, create dialogue.'],['Tab','Cycle to the next line format.'],['Backspace','Remove an empty non-heading line and return to the previous line.'],['Ctrl / ⌘ + K','Find text across the screenplay.'],['Ctrl / ⌘ + S','Save now. Changes also autosave.'],['Ctrl / ⌘ + Z','Undo while writing.'],['Ctrl / ⌘ + Shift + Z','Redo while writing.']]],
+  ['Screenplay',[['Enter','Split the current line. After a character cue, create dialogue.'],['Shift + Enter','Split the current line and keep its format.'],['Tab','Cycle to the next line format.'],['Backspace','Remove an empty non-heading line and return to the previous line.'],['Ctrl / ⌘ + K','Find text across the screenplay.'],['Ctrl / ⌘ + S','Save now. Changes also autosave.'],['Ctrl / ⌘ + Z','Undo while writing.'],['Ctrl / ⌘ + Shift + Z','Redo while writing.']]],
   ['Line formats',format],
-  ['Panels and presentation',[['← / →','Resize a focused divider. In presentation mode, move between slides.'],['Home / End','Move a focused divider to its minimum or maximum width.'],['Space','Advance to the next slide in presentation mode.'],['Esc','Close a dialog or exit presentation mode.']]],
+  ['Panels and presentation',[['Right-click / Shift + F10','Open the scene menu to expand or delete the focused scene.'],['← / →','Resize a focused divider. In presentation mode, move between slides.'],['Home / End','Move a focused divider to its minimum or maximum width.'],['Space','Advance to the next slide in presentation mode.'],['Esc','Close a menu or dialog, or exit presentation mode.']]],
   ['Project commands',[['Drafts','Open a draft or branch it to create an editable copy.'],['Revisions','Save, restore or branch a screenplay snapshot.'],['Shots','View and edit the current scene’s shots beside the screenplay.'],['Produce → Shot list','Plan the same shots by scene, equipment and completion status.'],['Export project','Download the active draft’s deliverables and a backup with all drafts.'],['Projects → Import backup','Open an exported project backup as a separate project.'],['Dark mode / Light mode','Change the room’s appearance.']]]
  ];
  const content=groups.map(([title,rows],index)=>'<section class="help-group"><h3>'+esc(title)+'</h3><dl>'+rows.map(([command,meaning])=>'<div><dt>'+(index===3?'<b>'+esc(command)+'</b>':'<kbd class="kbd">'+esc(command)+'</kbd>')+'</dt><dd>'+esc(meaning)+'</dd></div>').join('')+'</dl></section>').join('');
@@ -938,13 +989,26 @@ function doAction(a,b){
  case 'inspector':if(matchMedia('(max-width: 990px)').matches){inspectorOpen=!inspectorOpen;navOpen=false;}else{inspectorHidden=!inspectorHidden;if(focusMode)focusMode=false;}render();break;
  case 'nav':navOpen=!navOpen;inspectorOpen=false;render();break;
  case 'scene':navOpen=false;$('.shell').classList.remove('show-nav');scrollScene(i);break;
+ case 'expand-scene':{
+  closeSceneMenu();
+  if(!find(data.scenes,i))break;
+  if($('#navigator').clientWidth<=106){
+   resizeShell.style.removeProperty('--navigator-width');
+   localStorage.removeItem('scene.pane-width.navigator');
+  }
+  focusMode=false;
+  switchView('write');
+  scrollScene(i);
+  break;
+ }
  case 'open-script':selected=i;switchView('write');scrollScene(i);break;
  case 'add-scene':sceneDialog();break;
  case 'edit-scene':if(i)selected=i;sceneDialog(getScene());break;
  case 'move-scene-up':moveScene(getScene(),-1);break;
  case 'move-scene-down':moveScene(getScene(),1);break;
  case 'delete-scene':{
-   const s=find(data.scenes,i);if(s&&data.scenes.length>1)formBox('Delete scene?','<p>This also deletes its shots and schedule items. You can undo it.</p>','Delete',()=>removeScene(s));break;}
+   closeSceneMenu(true);
+   const s=find(data.scenes,i);if(s&&data.scenes.length>1)formBox('Delete scene?','<p>Delete <strong>'+esc(s.slug||'this scene')+'</strong> and its shots and schedule items from the current draft? You can undo this.</p>','Delete',()=>removeScene(s));break;}
  case 'undo':case 'redo':editHistory(a);break;
  case 'zoom-in':case 'zoom-out':zoom=Math.max(75,Math.min(145,zoom+(a==='zoom-in'?10:-10)));$('.paper').style.zoom=zoom/100;$('#zoom-value').textContent=zoom+'%';break;
  case 'add-tag':if(view==='production'&&filter!=='All scenes')selected=filter;entityDialog('tag');break;
