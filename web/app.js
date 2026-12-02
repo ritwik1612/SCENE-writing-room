@@ -92,9 +92,12 @@ const key='scenehouse.studio.v1';
 const libraryKey='scenehouse.library.v1';
 let data;
 let library=[];
-try{ data=JSON.parse(localStorage.getItem(key)); }catch{}
+try{
+ const stored=localStorage.getItem(key);
+ if(stored!==null)data=JSON.parse(stored);
+}catch{}
 try{ library=JSON.parse(localStorage.getItem(libraryKey))||[]; }catch{}
-if(!data?.scenes?.length||!data.slides?.length)data=sample();
+if(data!==null&&(!data?.scenes?.length||!data.slides?.length))data=library.length?null:sample();
 function normaliseProject(project){
  project.projectId||=id();
  project.budget||=[];
@@ -105,8 +108,8 @@ function normaliseProject(project){
  }
  return project;
 }
-normaliseProject(data);
-let view='home',sub='Screenplay',selected=data.scenes[0].id,slideId=data.slides[0].id,inspect='Overview',focusMode=false,inspectorOpen=false,inspectorHidden=false,navOpen=false;
+if(data)normaliseProject(data);
+let view='home',sub='Screenplay',selected=data?.scenes[0].id,slideId=data?.slides[0].id,inspect='Overview',focusMode=false,inspectorOpen=false,inspectorHidden=false,navOpen=false;
 let search='',zoom=100,selectedLine=null,filter='All scenes', undoStack=[],redoStack=[],dirtyTimer,toastTimer,lastCapture=0,presentIndex=0, dragged=null, pendingEdits=false;
 const modules=[['write','file','Write'],['board','board','Outline'],['cast','users','Cast'],['production','clap','Produce'],['deck','deck','Pitch'],['notes','note','Notes']];
 const writingTabs=['Screenplay','Drafts','Outline','Revisions'];
@@ -132,6 +135,7 @@ function stats(){
  $('#footer-stats').textContent=words.toLocaleString()+' words · '+data.scenes.length+' scenes · ~'+pages+' pages';
 }
 function switchView(next,tab){
+ if(!data)next='home';
  view=next;sub=tab||({write:'Screenplay',board:'Scene board',cast:'Characters',production:'Breakdown',deck:'Pitch deck',notes:'Project notes'}[next]);navOpen=false;inspectorOpen=false;render();
  const hash=next==='home'?'':'#'+(next==='deck'?'pitch':next);
  if(location.hash!==hash)window.history.replaceState(null,'',location.pathname+location.search+hash);
@@ -158,10 +162,14 @@ function renderLibrary(){
   const details=[p.draft,count+' '+(count===1?'scene':'scenes')].filter(Boolean);
   const art=safePhoto(p.titleCard);
   const title=art?'<span class="project-art"><img src="'+art+'" alt=""></span><span class="project-card-title with-art">'+esc(p.title)+'</span>':'<span class="folder-tab">'+ic('folder')+'</span><span class="project-card-title" data-title-type="'+(index%5)+'">'+esc(p.title)+'</span>';
-  return '<article class="project-tile" data-color="'+(index%3)+'"><button class="project-card" data-action="open-library-project" data-id="'+esc(p.projectId)+'" aria-label="Open '+esc(p.title)+'">'+title+(p.author?'<span class="project-author">'+esc(p.author)+'</span>':'')+'<span class="project-meta">'+details.map(t=>'<span>'+esc(t)+'</span>').join('')+'</span></button><button class="tile-art-button" data-action="title-card" data-id="'+esc(p.projectId)+'" aria-label="'+(art?'Change':'Add')+' title card for '+esc(p.title)+'">'+ic('image')+'<span>'+(art?'Change title card':'Add title card')+'</span></button></article>';
+  const projectId='data-id="'+esc(p.projectId)+'"';
+  const artwork=btn('image','title-card',art?'Change title card':'Add title card','tile-art-button',projectId+' aria-label="'+(art?'Change':'Add')+' title card for '+esc(p.title)+'"');
+  const remove=btn('trash','delete-project','Delete','tile-delete-button',projectId+' aria-label="Delete project '+esc(p.title)+'"');
+  return '<article class="project-tile" data-color="'+(index%3)+'"><button class="project-card" data-action="open-library-project" '+projectId+' aria-label="Open '+esc(p.title)+'">'+title+(p.author?'<span class="project-author">'+esc(p.author)+'</span>':'')+'<span class="project-meta">'+details.map(t=>'<span>'+esc(t)+'</span>').join('')+'</span></button><div class="project-tile-actions">'+artwork+remove+'</div></article>';
  }).join('');
  const quote='<figure class="library-quote"><blockquote>“With a good script a good director can produce a masterpiece.”</blockquote><figcaption>Akira Kurosawa, <cite>Something Like an Autobiography</cite></figcaption></figure>';
- $('#library-home').innerHTML='<div class="library-content"><header class="library-title"><h1>Projects</h1><div class="library-actions">'+btn('upload','restore-json','Import backup')+btn('plus','new-project','New project','primary')+'</div></header><div class="project-grid">'+cards+'</div>'+quote+'</div>';
+ const content=cards?'<div class="project-grid">'+cards+'</div>':'<p class="library-empty">No projects yet. Start a new project or import a backup.</p>';
+ $('#library-home').innerHTML='<div class="library-content"><header class="library-title"><h1>Projects</h1><div class="library-actions">'+btn('upload','restore-json','Import backup')+btn('plus','new-project','New project','primary')+'</div></header>'+content+quote+'</div>';
 }
 function frame(tabs,actions=''){
  return '<div class="workspace-head"><div class="tabs"><div class="mobile-only">'+iconBtn('menu','nav','Show navigator')+'</div>'+tabs.map(t=>'<button class="tab '+(sub===t?'active':'')+'" data-action="tab" data-tab="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div><div class="head-actions">'+actions+'</div></div>';
@@ -532,15 +540,37 @@ function titleCardDialog(project){
 }
 function selectProject(next){
  const fromLibrary=view==='home';
- if(next.projectId!==data.projectId){
- library=library.filter(p=>p.projectId!==data.projectId&&p.projectId!==next.projectId);
- library.unshift(data);
+ if(next.projectId!==data?.projectId){
+ library=library.filter(p=>p.projectId!==data?.projectId&&p.projectId!==next.projectId);
+ if(data)library.unshift(data);
  data=normaliseProject(next);
  undoStack=[];redoStack=[];search='';filter='All scenes';selectedLine=null;
  selected=data.scenes[0].id;slideId=data.slides[0].id;
  }else if(fromLibrary){selectedLine=null;}
  if(fromLibrary)window.history.pushState(null,'',location.pathname+location.search+'#write');
  save(true);switchView('write');
+}
+function confirmDeleteProject(project){
+ formBox('Delete project?','<p>Permanently delete <strong>'+esc(project.title)+'</strong> and all its drafts, title art, and production notes from this device?</p>','Delete project',()=>{
+  const remaining=library.filter(p=>p.projectId!==project.projectId);
+  const isActive=data?.projectId===project.projectId;
+  try{
+   if(remaining.length!==library.length)localStorage.setItem(libraryKey,JSON.stringify(remaining));
+   if(isActive)localStorage.setItem(key,'null');
+  }catch{
+   live('Could not delete the project from local storage.');
+   return;
+  }
+  library=remaining;
+  if(isActive){
+   clearTimeout(dirtyTimer);
+   data=null;
+   undoStack=[];redoStack=[];selectedLine=null;
+  }
+  render();
+  $('[data-action="new-project"]')?.focus();
+  live('Project deleted');
+ });
 }
 function createScene(f){
  const s=scene(id(),f.slug.trim().toUpperCase(),f.synopsis,f.status,[['action','']]);
@@ -906,7 +936,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'){e.preventDefault();presentation(presentIndex-1);}
   return;
  }
- if(cmd&&e.key.toLowerCase()==='k'){e.preventDefault();$('[data-action="search"]').click();return;}
+ if(cmd&&e.key.toLowerCase()==='k'&&view!=='home'){e.preventDefault();$('[data-action="search"]').click();return;}
  if(cmd&&e.key.toLowerCase()==='s'){e.preventDefault();save(true);live('Saved locally');return;}
  if(e.altKey&&!cmd&&!dialog.open&&view==='write'&&sub==='Screenplay'&&/^Digit[1-6]$/.test(e.code)){
   e.preventDefault();setLineType(Object.keys(types)[Number(e.code.slice(-1))-1]);return;
@@ -959,7 +989,7 @@ function help(){
 function newProject(){
  formBox('New project',field('Project title','title','','text',true)+field('Written by','author'),'Create',f=>{
   const s=scene(id(),'INT. NEW LOCATION - DAY','','Draft',[['action','']]);
-  selectProject({projectId:id(),currency:data.currency,budget:[],title:f.title,author:f.author,draft:'Draft 01',logline:'',scenes:[s],characters:[],shots:[],schedule:[],notes:[],revisions:[],slides:[{id:id(),type:'Cover',kicker:'A FEATURE FILM',title:f.title,copy:f.author?'Written by '+f.author:'',layout:'cover',theme:'Atlantic',image:''}]});
+  selectProject({projectId:id(),currency:data?.currency,budget:[],title:f.title,author:f.author,draft:'Draft 01',logline:'',scenes:[s],characters:[],shots:[],schedule:[],notes:[],revisions:[],slides:[{id:id(),type:'Cover',kicker:'A FEATURE FILM',title:f.title,copy:f.author?'Written by '+f.author:'',layout:'cover',theme:'Atlantic',image:''}]});
   live('Project created');
  });
 }
@@ -976,9 +1006,10 @@ function doAction(a,b){
  case 'open-draft':if(SceneDrafts.open(data,i))afterDraftChange();else switchView('write');break;
  case 'branch-draft':branchDraftDialog(find(SceneDrafts.list(data),i));break;
  case 'branch-revision':{const revision=find(data.revisions,i);if(revision)branchDraftDialog(SceneDrafts.list(data)[0],revision);break;}
- case 'open-library-project':{const p=[data,...library].find(p=>p.projectId===i);if(p)selectProject(p);break;}
- case 'title-card':{const p=[data,...library].find(p=>p.projectId===i);if(p)titleCardDialog(p);break;}
- case 'remove-title-card':{const p=[data,...library].find(p=>p.projectId===i);if(p){closeModal();delete p.titleCard;save(true);render();}break;}
+ case 'open-library-project':{const p=[data,...library].find(p=>p?.projectId===i);if(p)selectProject(p);break;}
+ case 'delete-project':{const p=[data,...library].find(p=>p?.projectId===i);if(p)confirmDeleteProject(p);break;}
+ case 'title-card':{const p=[data,...library].find(p=>p?.projectId===i);if(p)titleCardDialog(p);break;}
+ case 'remove-title-card':{const p=[data,...library].find(p=>p?.projectId===i);if(p){closeModal();delete p.titleCard;save(true);render();}break;}
  case 'view':switchView(b.dataset.view);break;
  case 'format':setLineType(b.dataset.format);break;
  case 'tab':sub=b.dataset.tab;render();break;

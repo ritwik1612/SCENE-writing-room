@@ -15,6 +15,15 @@
 .theme-icon {width:14px;height:14px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
 .theme-switch[aria-pressed=true] .theme-icon {transform:rotate(180deg);color:#ffad67}
 .at-home .theme-switch {margin-left:auto}
+.project-tile-actions {display:flex;align-items:stretch;border-top:1px dashed var(--studio-border)}
+.project-tile-actions .tile-art-button {flex:1;border:0}
+.tile-delete-button {
+  display:flex;align-items:center;gap:5px;padding:8px 12px;border-left:1px solid var(--studio-border);
+  font:700 12px var(--type);color:var(--studio-hot);
+}
+.tile-delete-button svg {width:15px;height:15px;flex:none}
+.tile-delete-button:hover,.tile-delete-button:focus-visible {background:var(--studio-soft)}
+.library-empty {padding:18px 0;color:var(--studio-muted);margin:0}
 .library-quote {max-width:570px;margin:35px 0 0;padding:2px 0 2px 15px;border-left:3px solid var(--studio-hot);color:var(--studio-ink)}
 .library-quote blockquote {margin:0 0 9px;font:italic 500 clamp(18px,3vw,23px)/1.35 Georgia,serif}
 .library-quote figcaption {font:12px/1.4 var(--type);color:var(--studio-muted)}
