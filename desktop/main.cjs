@@ -32,7 +32,7 @@ function openWritingRoom() {
     height: 920,
     minWidth: 460,
     minHeight: 550,
-    icon: path.join(webDirectory, 'scene-logo.png'),
+    icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#211d1b',
     show: false,
     webPreferences: {

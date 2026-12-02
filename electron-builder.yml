@@ -8,5 +8,6 @@ files:
   - package.json
 win:
   target: portable
-  signAndEditExecutable: false
+  icon: desktop/icon.ico
+  signExecutable: false
   artifactName: SCENE-Writing-Room-${version}-win-${arch}.${ext}
