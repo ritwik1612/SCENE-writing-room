@@ -11,6 +11,10 @@
 <script defer src="project-export.js"></script>
 <script defer src="drafts.js"></script>
 <script defer src="story.js"></script>
+<script defer src="story-map.js"></script>
+<script defer src="screenplay.js"></script>
+<script defer src="final-script.js"></script>
+<script defer src="production-desk.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -19,6 +23,7 @@
     <button class="brand scene-brand" data-action="home" aria-label="SCENE home" title="Project library"><img src="scene-logo.png" alt="SCENE"></button>
     <div class="project-header" hidden><button class="all-projects" data-action="home">Projects</button><span class="crumb-divider">/</span><span id="open-project-title"></span></div>
     <div class="header-right" hidden><span class="saved"><i data-icon="cloud"></i><span id="save-status">Saved locally</span></span><button class="icon-button" data-action="project-settings" aria-label="Project settings" title="Project settings"><i data-icon="settings"></i></button><button class="icon-button" data-action="search" aria-label="Find in script" title="Find in script (Ctrl+K)"><i data-icon="search"></i></button><button class="primary zip-export" data-action="export-project"><i data-icon="download"></i><span>Export project</span></button><button class="icon-button export-extra" data-action="export" aria-label="Individual export options" title="Individual export options"><i data-icon="more"></i></button></div>
+    <button class="outline-button layout-menu" data-action="layout" type="button" hidden>Layout</button>
     <button class="theme-switch" data-action="theme" type="button" aria-pressed="false"><span class="theme-icon" aria-hidden="true"></span><span class="theme-label">Dark mode</span></button>
   </header>
   <main class="library-home" id="library-home" hidden></main>
@@ -34,6 +39,7 @@
     <aside class="inspector" id="inspector"></aside>
   </div>
   <footer class="statusbar" hidden><span><i data-icon="file"></i><span id="footer-context">Screenplay</span></span><span id="footer-stats"></span><span><span class="status-light"></span> Local workspace</span></footer>
+  <button class="outline-button layout-recovery" data-action="layout" type="button" hidden>Layout</button>
 </div>
 <dialog id="dialog"></dialog>
 <div class="scene-menu" id="scene-menu" role="menu" aria-label="Scene commands" hidden></div>

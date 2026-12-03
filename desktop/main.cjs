@@ -7,7 +7,7 @@ const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
 const origin = 'scene://writing-room';
 const webDirectory = path.join(__dirname, '..', 'web');
 const files = new Set([
-  'index.html', 'app.js', 'drafts.js', 'project-export.js', 'story.js',
+  'index.html', 'app.js', 'drafts.js', 'project-export.js', 'story.js', 'story-map.js', 'screenplay.js', 'final-script.js', 'production-desk.js',
   'style.css', 'typewriter.css', 'scene.css', 'studio.css', 'scene-logo.png'
 ]);
 
@@ -19,6 +19,12 @@ protocol.registerSchemesAsPrivileged([{
 function serveApp(request) {
   const url = new URL(request.url);
   const name = url.pathname.slice(1) || 'index.html';
+  if (url.hostname === 'writing-room' && name === 'real-demos.json') {
+    const catalog = path.join(app.getPath('userData'), 'real-demos', 'projects.json');
+    return net.fetch(pathToFileURL(catalog).href).catch(() => new Response('[]', {
+      headers: { 'Content-Type': 'application/json' }
+    }));
+  }
   if (url.hostname !== 'writing-room' || (!files.has(name) && !/^digits\/[0-9]\.png$/.test(name))) {
     return new Response(null, { status: 404 });
   }
@@ -44,6 +50,11 @@ function openWritingRoom() {
   window.once('ready-to-show', () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     const link = new URL(url);
+    const source = link.pathname.match(/^\/demo-source\/([a-z0-9-]{1,60}\.pdf)$/);
+    if (link.protocol === 'scene:' && link.hostname === 'writing-room' && source) {
+      const filename = path.join(app.getPath('userData'), 'real-demos', source[1]);
+      shell.openPath(filename).then(error => { if (error) console.error(error); }).catch(console.error);
+    }
     if (link.origin === 'https://commons.wikimedia.org' &&
         (link.pathname.startsWith('/wiki/File:') || link.pathname === '/wiki/Special:MediaSearch')) {
       shell.openExternal(link.href).catch(console.error);

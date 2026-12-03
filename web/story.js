@@ -74,7 +74,7 @@ function characterCard(character) {
  const actor = character.casting?.actor;
  return '<article class="card cast-card">' + characterPortrait(character) + '<h3>' + esc(character.name) +
   '</h3><span class="pill cast">' + esc(character.role) + '</span>' +
-  (actor ? '<p class="casting-credit"><strong>Reference actor</strong> ' + esc(actor) + '</p>' : '') +
+  (actor ? '<p class="casting-credit"><strong>' + (data.realDemo ? 'Film cast' : 'Reference actor') + '</strong> ' + esc(actor) + '</p>' : '') +
   (character.bio ? '<p class="cast-summary">' + esc(character.bio) + '</p>' : '') +
   '<div class="card-actions">' + btn('edit', 'edit-cast', 'Open profile', 'outline-button', key) +
   btn('users', 'edit-cast', 'Personality', 'mini', key + ' data-tab="Personality"') + '</div></article>';
