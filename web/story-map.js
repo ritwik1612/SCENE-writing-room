@@ -1,6 +1,32 @@
 'use strict';
 
-const storyMapTabs = ['Story Map', 'Story Flow', 'Scene board'];
+const storyMapTabs = ['Story Map', 'Story Flow', 'Scene board', 'Beat sheet'];
+const saveTheCatActs = [
+ ['Act I', [
+  ['Opening Image','What picture introduces life as it is now?'],
+  ['Theme Stated','What idea will the story put to the test?'],
+  ['Set-Up','What do we need to see before things change?'],
+  ['Catalyst','What event makes carrying on as usual impossible?'],
+  ['Debate','Why does the main character hesitate?']
+ ]],
+ ['Act II', [
+  ['Break into Two','What choice commits the character to a new course?'],
+  ['B Story','What second relationship or storyline tests the theme?'],
+  ['Fun and Games','What situations deliver the promise of the premise?'],
+  ['Midpoint','What changes the stakes halfway through?'],
+  ['Bad Guys Close In','Where does pressure increase from within or outside?'],
+  ['All Is Lost','What failure leaves the character without their old answers?'],
+  ['Dark Night of the Soul','What does the character realize after that loss?']
+ ]],
+ ['Act III', [
+  ['Break into Three','What new approach comes out of that realization?'],
+  ['Finale','How does the character put that approach to the test?'],
+  ['Final Image','What closing picture shows the change?']
+ ]]
+];
+const saveTheCatBeats = saveTheCatActs.flatMap(([,beats])=>beats);
+const beatSheetTab = 'Beat sheet';
+const visibleStoryMapTabs = () => data.storyMap.beatSheet?.enabled ? storyMapTabs : storyMapTabs.filter(tab=>tab!==beatSheetTab);
 const storyLinkTypes = ['Causes', 'Sets up', 'Pays off', 'Contrasts with'];
 let storyThread = '';
 
@@ -40,7 +66,10 @@ function validStoryMap(map) {
   ['title', 'summary', 'goal', 'obstacle', 'turn', 'threads'].every(key => typeof beat[key] === 'string') &&
   (beat.scene === '' || token(beat.scene)) && (beat.setup === undefined || typeof beat.setup === 'boolean'))) return false;
  const beats = new Set(map.beats.map(beat => beat.id));
- return beats.size === map.beats.length && map.links.every(link => link && token(link.id) && beats.has(link.from) &&
+ const sheet=map.beatSheet;
+ const validSheet=sheet===undefined||(sheet&&typeof sheet.enabled==='boolean'&&Array.isArray(sheet.entries)&&
+  sheet.entries.length===saveTheCatBeats.length&&sheet.entries.every(entry=>entry&&typeof entry.note==='string'&&(entry.scene===''||token(entry.scene))));
+ return validSheet && beats.size === map.beats.length && map.links.every(link => link && token(link.id) && beats.has(link.from) &&
   beats.has(link.to) && link.from !== link.to && storyLinkTypes.includes(link.kind));
 }
 
@@ -79,14 +108,18 @@ function beatCard(beat, position, needsPayoff) {
 
 function renderStoryMap() {
  const map = data.storyMap;
+ if(sub===beatSheetTab && map.beatSheet?.enabled){renderBeatSheet();return;}
  const ordered = orderedBeats(map);
  const threads = [...new Set(ordered.flatMap(beatThreads))].sort((a,b)=>a.localeCompare(b));
  if (!threads.includes(storyThread)) storyThread = '';
  const visible = beat => !storyThread || beatThreads(beat).includes(storyThread);
  const filters = '<label class="story-thread">Character or subplot <select aria-label="Filter character or subplot" id="story-thread">' +
   '<option value="">All threads</option>' + opts(threads, storyThread) + '</select></label>';
- const tools = '<div class="story-map-tools">' + mapButton('lane', 'Add sequence', 'plus') +
+ const tools = sub==='Story Flow'?'':'<div class="story-map-tools">'+
+  '<details class="story-map-menu"><summary>Plan options</summary><div>'+
+  mapButton('lane', 'Add sequence', 'plus') +
   mapButton('apply-order', 'Apply order to script', 'file', ordered.some(beat=>beat.scene) ? '' : 'disabled') +
+  mapButton('template', 'Planning template', null)+'</div></details>'+
   mapButton('add', 'Add beat', 'plus', '', 'primary') + '</div>';
  const positions = new Map(ordered.map((beat, i)=>[beat.id,i+1]));
  const missing = missingStoryPayoffs(map,positions);
@@ -114,7 +147,7 @@ function renderStoryMap() {
   }).join('')+'</div>';
  }
  const description = sub === 'Story Flow' ? 'See the order of your beats and what connects them.' : 'Plan the beats of this draft. Drag cards to change the story order.';
- $('#work').innerHTML = frame(storyMapTabs) + section(sub, description, tools, filters + body);
+ $('#work').innerHTML = frame(visibleStoryMapTabs()) + section(sub, description, tools, filters + body);
  $('#story-thread').addEventListener('change', event => {
   storyThread = event.target.value;
   renderStoryMap();
@@ -122,6 +155,53 @@ function renderStoryMap() {
  });
  const lanes = $('.story-map-lanes');
  if (lanes) bindBeatDragging(lanes);
+}
+
+function renderBeatSheet(){
+ const {entries}=data.storyMap.beatSheet;
+ let offset=0;
+ const groups=saveTheCatActs.map(([act,beats])=>{
+  const rows=beats.map(([title],index)=>{
+   const i=offset+index, entry=entries[i], scene=find(data.scenes,entry.scene);
+   return '<li><button class="beat-sheet-row" type="button" data-action="story-map" data-map="edit-template-beat" data-id="'+i+'">'+
+    '<span class="beat-sheet-title">'+esc(title)+'</span>'+
+    (scene?'<span class="beat-sheet-scene">Scene '+sceneNumber(scene.id)+'</span>':'')+
+    (entry.note?'<span class="beat-sheet-note">'+esc(entry.note)+'</span>':'')+
+    '</button></li>';
+  }).join('');
+  offset+=beats.length;
+  return '<section class="beat-sheet-act"><h2>'+act+'</h2><ul>'+rows+'</ul></section>';
+ }).join('');
+ $('#work').innerHTML=frame(visibleStoryMapTabs())+section('Save the Cat','Choose a beat to write a note or link a scene.',
+  mapButton('template','Planning template',null),'<div class="beat-sheet">'+groups+'</div>');
+}
+
+function templateDialog(){
+ const current=data.storyMap.beatSheet;
+ formBox('Planning template',
+  mapSelect('Structure','template',[['','Freeform'],['save-the-cat','Save the Cat · 15 beats']],current?.enabled?'save-the-cat':'')+
+  '<p class="project-settings-meta">Freeform hides the beat sheet and keeps your notes.</p>',
+  'Apply',({template})=>{
+   const enabled=template==='save-the-cat';
+   if(enabled){
+    change(()=>{data.storyMap.beatSheet={enabled,entries:current?.entries||saveTheCatBeats.map(()=>({note:'',scene:''}))};},false);
+    switchView('board',beatSheetTab);
+   }else if(current?.enabled){
+    change(()=>current.enabled=false,false);
+    switchView('board','Story Map');
+   }
+  });
+}
+
+function templateBeatDialog(index){
+ const sheet=data.storyMap.beatSheet;
+ const beat=saveTheCatBeats[index];
+ const entry=sheet?.entries[index];
+ if(!beat||!entry)return;
+ const [title,prompt]=beat;
+ const choices=[['','No linked scene'],...data.scenes.map(scene=>[scene.id,sceneLabel(scene.id)])];
+ formBox(title,'<p>'+esc(prompt)+'</p>'+field('Your beat','note',entry.note,'textarea')+
+  mapSelect('Link scene','scene',choices,entry.scene),'Save beat',values=>change(()=>Object.assign(entry,values)));
 }
 
 function moveBeatTo(beat, lane, target, insertAfter = false) {
@@ -222,6 +302,8 @@ function handleStoryMapAction(button) {
  const map = data.storyMap, key = button.dataset.id;
  const beat = find(map.beats,key), lane = find(map.lanes,key);
  switch(button.dataset.map){
+ case 'template': templateDialog();break;
+ case 'edit-template-beat':templateBeatDialog(Number(key));break;
  case 'add': beatDialog(null,button.dataset.lane); break;
  case 'edit': if(beat)beatDialog(beat); break;
  case 'open-scene': selected=key;switchView('write');scrollScene(key);break;

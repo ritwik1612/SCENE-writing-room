@@ -377,3 +377,45 @@ textarea.note-block-input {field-sizing:content;min-height:96px;line-height:1.55
 .layout-choices input {accent-color:var(--studio-hot)}
 .app.hide-paper .paper-scroll > .paper:first-of-type {margin-top:18px}
 @media print {.layout-recovery{display:none!important}}
+
+/* Project cards, settings and planning templates */
+.project-tile .project-card {padding:0;overflow:hidden;width:100%}
+.library-card-art {display:grid;place-items:center;position:relative;isolation:isolate;width:100%;aspect-ratio:16/10;overflow:hidden;padding:15px;background:#efd9af;text-align:center}
+.library-card-art::before {content:"";position:absolute;inset:8px;border:1px solid currentColor;opacity:.22;pointer-events:none}
+.library-card-art.with-image {padding:0;background:#221c18}
+.library-card-art.with-image::before {display:none}
+.library-card-art img {width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.project-card .project-author {display:block;margin:0;padding:12px 13px;text-align:left;line-height:1.35}
+.project-author > span {font:700 11px var(--type);margin-right:3px}
+[data-theme=dark] .library-card-art {background:#493328}
+.library-card-art[data-film=ene] {background:linear-gradient(144deg,#b13523 0 48%,#d05233 49% 57%,#7b271b 58%);color:#fff0b7}
+.library-card-art[data-film=batman] {background:radial-gradient(ellipse at 55% 90%,#76251e,#240f10 58%,#140e10);color:#ffad92}
+.library-card-art[data-film=prestige] {background:radial-gradient(ellipse at 80% 20%,#385257,#162627 65%,#121c1e);color:#f3e0b1}
+.library-card-art[data-film] .project-card-title {color:inherit;text-shadow:2px 2px 0 #17211a70}
+.library-card-art[data-film=ene] .project-card-title {font:bold italic clamp(21px,3vw,33px)/1 Impact,"Arial Black",sans-serif;max-width:10ch}
+.library-card-art[data-film=batman] .project-card-title {font:900 clamp(24px,3.3vw,38px)/1 Impact,"Arial Black",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.library-card-art[data-film=prestige] .project-card-title {font:700 small-caps clamp(22px,3.25vw,35px)/1 Georgia,serif;letter-spacing:.04em}
+.settings-art {display:grid;grid-template-columns:minmax(105px,155px) minmax(0,1fr);gap:12px;align-items:center}
+.settings-art-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.settings-art .project-card-title {font-size:17px}
+.project-source {text-decoration:none;color:var(--studio-hot);width:max-content}
+.project-settings-meta {margin:0;font-size:13px}
+.settings-delete {margin-right:auto;color:var(--studio-hot)}
+.cast-filter {display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 14px;font:700 12px var(--type)}
+.cast-filter input {max-width:100%;font-size:14px}
+.cast-record .cast-card {height:100%}
+.story-map-menu {position:relative;z-index:2}
+.story-map-menu summary {cursor:pointer;padding:7px 8px;border:1px solid var(--studio-border);font:700 12px var(--type)}
+.story-map-menu > div {position:absolute;right:0;top:100%;display:grid;min-width:max-content;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--studio-border)}
+.story-map-menu .outline-button {justify-content:flex-start}
+.beat-sheet {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.beat-sheet-act {min-width:0;background:var(--studio-surface);border:1px solid var(--studio-border);align-self:start}
+.beat-sheet-act h2 {margin:0;padding:12px;border-bottom:1px solid var(--studio-border);font:700 15px var(--type);color:var(--studio-hot)}
+.beat-sheet-act ul {list-style:none;margin:0;padding:0}
+.beat-sheet-act li+li {border-top:1px solid var(--studio-border)}
+.beat-sheet-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;text-align:left;width:100%;padding:11px 12px}
+.beat-sheet-row:hover {background:var(--studio-soft);filter:none}
+.beat-sheet-title {font:700 13px var(--type)}
+.beat-sheet-scene {font:11px var(--type);color:var(--studio-hot)}
+.beat-sheet-note {grid-column:1/-1;color:var(--studio-muted);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:920px) {.beat-sheet{grid-template-columns:minmax(0,1fr)}}

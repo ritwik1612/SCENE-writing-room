@@ -92,8 +92,11 @@ window.SceneProjectExport=(()=>{
   const story=project.storyMap;
   const beats=story?.lanes.flatMap(lane=>story.beats.filter(beat=>beat.lane===lane.id).map(beat=>
    [lane.title,beat.title,[beat.summary,beat.goal&&'Goal: '+beat.goal,beat.obstacle&&'Obstacle: '+beat.obstacle,beat.turn&&'Turn: '+beat.turn].filter(Boolean).join('\n')]));
+  const sheet=story?.beatSheet;
+  const sheetRows=sheet?.enabled?sheet.entries.map((entry,index)=>[saveTheCatBeats[index][0],entry.scene?sceneName(project,entry.scene):'',entry.note]):[];
   return docx(titleBlock(project,'Planning')+(project.logline?heading('Logline')+paragraph(project.logline):'')+
    (beats?.length?heading('Story map')+table([['Sequence',14],['Beat',21],['Story notes',34]],beats):'')+
+   (sheetRows.length?heading('Save the Cat beat sheet')+table([['Beat',16],['Linked scene',21],['Notes',32]],sheetRows):'')+
    heading('Scene outline')+table([['No.',5],['Scene',23],['Stage',12],['Synopsis',29]],outline)+
    heading('Characters')+table([['Character',17],['Role',14],['Description',38]],cast)+
    heading('Scene notes')+table([['Scene',25],['Note',44]],sceneNotes)+

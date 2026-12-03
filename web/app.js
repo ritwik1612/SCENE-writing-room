@@ -200,22 +200,19 @@ function libraryProjects(){
  const seen=new Set();
  return [data,...library,...localRealDemos].filter(p=>p?.projectId&&!seen.has(p.projectId)&&seen.add(p.projectId));
 }
+function projectArtwork(project,index=0){
+ const art=safePhoto(project.titleCard);
+ if(art)return '<span class="library-card-art with-image"><img src="'+art+'" alt=""></span>';
+ const films={'ee-nagaraniki-emaindi.pdf':'ene','the-batman.pdf':'batman','the-prestige.pdf':'prestige'};
+ const style=project.realDemo&&Object.hasOwn(films,project.source?.file)?films[project.source.file]:null;
+ return '<span class="library-card-art"'+(style?' data-film="'+style+'"':'')+'><span class="project-card-title" data-title-type="'+(index%5)+'">'+esc(project.title)+'</span></span>';
+}
 function renderLibrary(){
  const projects=libraryProjects(), real=projects.filter(p=>p.realDemo);
  const shelf=showRealDemos?real:projects.filter(p=>!p.realDemo);
  const cards=shelf.map((p,index)=>{
-  const count=p.scenes.length;
-  const details=[p.draft,count+' '+(count===1?'scene':'scenes')].filter(Boolean);
-  if(p.realDemo&&p.source?.pages)details.push(p.source.pages+' original PDF pages');
-  const art=safePhoto(p.titleCard);
-  const title=art?'<span class="project-art"><img src="'+art+'" alt=""></span><span class="project-card-title with-art">'+esc(p.title)+'</span>':'<span class="folder-tab">'+ic('folder')+'</span><span class="project-card-title" data-title-type="'+(index%5)+'">'+esc(p.title)+'</span>';
-  const projectId='data-id="'+esc(p.projectId)+'"';
-  const artwork=p.realDemo?'<span class="tile-reference-label">Protected demo</span>':
-   btn('image','title-card',art?'Change title card':'Add title card','tile-art-button',projectId+' aria-label="'+(art?'Change':'Add')+' title card for '+esc(p.title)+'"');
-  const source=showRealDemos&&p.source?.file&&localRealDemos.some(d=>d.projectId===p.projectId)?
-   '<a class="tile-source-button" href="scene://writing-room/demo-source/'+esc(p.source.file)+'" target="_blank" rel="noopener">Original PDF</a>':'';
-  const remove=p.realDemo?source:btn('trash','delete-project','Delete','tile-delete-button',projectId+' aria-label="Delete project '+esc(p.title)+'"');
-  return '<article class="project-tile" data-color="'+(index%3)+'"><button class="project-card" data-action="open-library-project" '+projectId+' aria-label="Open '+esc(p.title)+'">'+title+(p.author?'<span class="project-author">'+esc(p.author)+'</span>':'')+'<span class="project-meta">'+details.map(t=>'<span>'+esc(t)+'</span>').join('')+'</span></button><div class="project-tile-actions">'+artwork+remove+'</div></article>';
+  const credit=p.author?'<span class="project-author"><span>Written by</span> '+esc(p.author)+'</span>':'';
+  return '<article class="project-tile" data-color="'+(index%3)+'"><button class="project-card" data-action="open-library-project" data-id="'+esc(p.projectId)+'" aria-label="Open '+esc(p.title)+'">'+projectArtwork(p,index)+credit+'</button></article>';
  }).join('');
  const quote='<figure class="library-quote"><blockquote>“With a good script a good director can produce a masterpiece.”</blockquote><figcaption>Akira Kurosawa, <cite>Something Like an Autobiography</cite></figcaption></figure>';
  const content=cards?'<div class="project-grid">'+cards+'</div>':'<p class="library-empty">No projects yet. Start a new project or import a backup.</p>';
@@ -376,11 +373,12 @@ function renderBoard(inWrite=false){
  if(!inWrite&&sub!=='Scene board'){renderStoryMap();return;}
  const cards=s=>'<article class="card" draggable="true" data-drag="'+s.id+'"><span class="pill">'+number(sceneIndex(s.id))+'</span><h3>'+esc(s.slug||'Untitled scene')+'</h3><p>'+esc(s.synopsis||'No synopsis yet.')+'</p><div class="card-actions">'+btn('file','open-script','Open script','mini','data-id="'+s.id+'"')+btn('edit','edit-scene','Edit','mini','data-id="'+s.id+'"')+'</div></article>';
  const board='<div class="board">'+statuses.map(k=>'<section class="lane" data-lane="'+k+'"><div class="lane-title"><span>'+k+'</span><span class="pill">'+data.scenes.filter(s=>s.status===k).length+'</span></div>'+data.scenes.filter(s=>s.status===k).map(cards).join('')+'</section>').join('')+'</div>';
- $('#work').innerHTML=frame(inWrite?writingTabs:storyMapTabs)+section('Scene board','Move scenes between writing stages.',btn('plus','add-scene','New scene','primary'),board);
+ $('#work').innerHTML=frame(inWrite?writingTabs:visibleStoryMapTabs())+section('Scene board','Move scenes between writing stages.',btn('plus','add-scene','New scene','primary'),board);
 }
 function renderCast(){
- const cards=data.characters.map(characterCard).join('');
- const content=cards?'<div class="card-grid cast-grid">'+cards+'</div>':'<p class="empty">No characters yet.</p>';
+ const cards=data.characters.map(character=>'<div class="cast-record" data-cast-search="'+esc([character.name,character.role,character.casting?.actor].filter(Boolean).join(' ').toLowerCase())+'">'+characterCard(character)+'</div>').join('');
+ const search=data.characters.length>6?'<label class="cast-filter"><span>Find cast</span><input type="search" id="cast-search" placeholder="Character or actor"></label>':'';
+ const content=cards?search+'<div class="card-grid cast-grid">'+cards+'</div><p class="empty" id="cast-no-match" hidden>No matching cast.</p>':'<p class="empty">No characters yet.</p>';
  $('#work').innerHTML=frame(['Characters'])+section('Characters','Character profiles and casting references.',btn('plus','add-cast','New character','primary'),content);
 }
 function table(head,rows){return '<div class="table-wrap"><table><thead><tr>'+head.map(n=>'<th>'+n+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';}
@@ -595,7 +593,18 @@ function scrollScene(sid,lineId){
  sceneList();renderInspector();
 }
 function projectSettings(){
- formBox('Project details',field('Title','title',data.title,'text',true)+field('Written by','author',data.author)+field('Draft label','draft',data.draft)+field('Logline','logline',data.logline,'textarea')+select('Budget currency','currency',currencies,data.currency),'Save',f=>change(()=>Object.assign(data,f)));
+ const key='type="button" data-id="'+esc(data.projectId)+'"';
+ const source=localRealDemos.find(project=>project.projectId===data.projectId)?.source;
+ const sourceLink=source?.file?'<a class="outline-button project-source" href="scene://writing-room/demo-source/'+esc(source.file)+'" target="_blank" rel="noopener">Original PDF</a>':'';
+ const art='<div class="settings-art">'+projectArtwork(data)+'<div class="settings-art-actions">'+
+  (data.realDemo?sourceLink:btn('image','title-card',data.titleCard?'Change title card':'Add title card','outline-button',key))+'</div></div>';
+ const count=data.scenes.length;
+ const info='<p class="project-settings-meta">'+esc(data.draft)+' · '+count+' '+(count===1?'scene':'scenes')+
+  (source?.pages?' · '+source.pages+' original PDF pages':'')+(data.realDemo?' · Protected demo':'')+'</p>';
+ const remove=data.realDemo?'':btn('trash','delete-project','Delete project','mini settings-delete',key);
+ const advanced='<details class="beat-details"><summary>More project settings</summary>'+field('Draft label','draft',data.draft)+
+  field('Logline','logline',data.logline,'textarea')+select('Budget currency','currency',currencies,data.currency)+'</details>';
+ formBox('Project settings',art+field('Title','title',data.title,'text',true)+field('Written by','author',data.author)+info+advanced,'Save changes',f=>change(()=>Object.assign(data,f)),remove);
 }
 function titleCardDialog(project){
  const input='<label>Title card PNG<input type="file" name="image" accept="image/png" required></label>';
@@ -714,7 +723,7 @@ function confirmDeleteProject(project){
    data=null;
    undoStack=[];redoStack=[];selectedLine=null;
   }
-  render();
+  if(isActive)openLibrary();else render();
   $('[data-action="new-project"]')?.focus();
   live('Project deleted');
  });
@@ -932,7 +941,13 @@ function moveScene(s,delta){
  change(()=>{[data.scenes[a],data.scenes[b]]=[data.scenes[b],data.scenes[a]];selected=s.id;});scrollScene(s.id);
 }
 function removeScene(s){
- change(()=>{data.scenes=data.scenes.filter(x=>x.id!==s.id);data.shots=data.shots.filter(a=>a.scene!==s.id);data.schedule=data.schedule.filter(a=>a.scene!==s.id);if(filter===s.id)filter='All scenes';});live('Scene deleted');
+ change(()=>{
+  data.scenes=data.scenes.filter(x=>x.id!==s.id);
+  data.shots=data.shots.filter(a=>a.scene!==s.id);
+  data.schedule=data.schedule.filter(a=>a.scene!==s.id);
+  for(const entry of data.storyMap.beatSheet?.entries||[])if(entry.scene===s.id)entry.scene='';
+  if(filter===s.id)filter='All scenes';
+ });live('Scene deleted');
 }
 function splitSelection(node,e,s){
  const sel=window.getSelection();let offset=node.textContent.length;
@@ -1019,6 +1034,16 @@ document.addEventListener('focusin',e=>{
 });
 document.addEventListener('input',e=>{
  const n=e.target;
+ if(n.id==='cast-search'){
+  const query=n.value.trim().toLowerCase();
+  let matches=0;
+  for(const card of document.querySelectorAll('[data-cast-search]')){
+   card.hidden=!card.dataset.castSearch.includes(query);
+   if(!card.hidden)matches++;
+  }
+  $('#cast-no-match').hidden=matches>0;
+  return;
+ }
  if(n.id==='paper-brightness'){
   applyPaperBrightness(n.value);
   if(!data?.sharedWorkspace)localStorage.setItem('scene.paper-brightness',String(paperBrightness));
@@ -1325,10 +1350,38 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 route();
+function referenceFingerprint(value){
+ const json=JSON.stringify(value??null);
+ let hash=2166136261;
+ for(let i=0;i<json.length;i++)hash=Math.imul(hash^json.charCodeAt(i),16777619);
+ return (hash>>>0).toString(16);
+}
+function refreshReferenceProject(project,reference,patch){
+ if(!project?.realDemo||project.projectId!==reference.projectId||(project.source?.revision||0)>=reference.source.revision)return false;
+ const unchanged=(value,before)=>referenceFingerprint(value)===before;
+ for(const [field,before] of Object.entries(patch.fields)){
+  if(unchanged(project[field],before))project[field]=structuredClone(reference[field]);
+ }
+ for(const scene of project.scenes){
+  const replacement=find(reference.scenes,scene.id), previous=patch.scenes[scene.id];
+  if(!replacement||!previous)continue;
+  for(const field of ['body','slug','synopsis','tags'])if(unchanged(scene[field],previous[field]))scene[field]=structuredClone(replacement[field]);
+ }
+ const existing=new Set(project.characters.map(character=>character.id));
+ project.characters.push(...reference.characters.filter(character=>!existing.has(character.id)).map(character=>structuredClone(character)));
+ project.source={...project.source,revision:reference.source.revision};
+ return true;
+}
 if(location.protocol==='scene:'){
  fetch('real-demos.json').then(response=>response.json()).then(projects=>{
   if(!Array.isArray(projects))return;
-  localRealDemos=projects.filter(project=>project?.realDemo&&project.projectId&&validBackup(project)).map(normaliseProject);
-  if(view==='home')renderLibrary();
+  let refreshed=false;
+  localRealDemos=projects.filter(project=>project?.realDemo&&project.projectId&&validBackup(project)).map(project=>{
+   const {referencePatch,...reference}=project;
+   if(referencePatch)for(const cached of [data,...library])refreshed=refreshReferenceProject(cached,reference,referencePatch)||refreshed;
+   return normaliseProject(reference);
+  });
+  if(refreshed)save(true);
+  if(view==='home'||refreshed)render();
  }).catch(error=>console.warn('Could not load local reference demos',error));
 }
