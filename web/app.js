@@ -122,6 +122,8 @@ function normaliseProject(project){
 if(data)normaliseProject(data);
 let view='home',sub='Screenplay',selected=data?.scenes[0].id,slideId=data?.slides[0].id,inspect='Overview',focusMode=false,inspectorOpen=false,inspectorHidden=false,navOpen=false;
 let search='',zoom=100,selectedLine=null,filter='All scenes', undoStack=[],redoStack=[],dirtyTimer,toastTimer,lastCapture=0,presentIndex=0, dragged=null, pendingEdits=false;
+const sceneRegister={key:'',stage:'All scenes',search:'',page:0};
+const scenesPerRegisterPage=30;
 const modules=[['write','file','Write'],['board','board','Outline'],['cast','users','Cast'],['production','clap','Produce'],['deck','deck','Pitch'],['notes','note','Notes']];
 const writingTabs=['Screenplay','Drafts','Final script','Outline','Revisions'];
 const projectTabs={write:writingTabs,board:storyMapTabs,cast:['Characters'],production:productionTabs,deck:['Pitch deck'],notes:['Project notes']};
@@ -137,22 +139,38 @@ function deviceLayout(){
 collapsedBars=deviceLayout();
 const getScene=()=>data.scenes.find(s=>s.id===selected)||data.scenes[0];
 const getSlide=()=>data.slides.find(s=>s.id===slideId)||data.slides[0];
+const screenplayEditorOpen=()=>view==='write'&&sub==='Screenplay';
+const sceneRegisterOpen=()=>view==='board'&&sub==='Scene board'||view==='write'&&sub==='Outline';
 const sceneIndex=(sid)=>data.scenes.findIndex(s=>s.id===sid);
 const number=(i)=>String(i+1);
 const lower=(s)=>s.toLowerCase();
 const freshLine=(type='action',text='')=>({id:id(),type,text});
-const live=(label)=>{const t=$('#toast');t.textContent=label;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.textContent='',2350);};
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function live(label,tone='info'){
+ const toast=$('#toast');
+ toast.dataset.tone=tone;
+ const mark=tone==='success'?ic('check'):tone==='error'?ic('help'):'';
+ toast.innerHTML='<span class="toast-message">'+mark+esc(label)+'</span>';
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.replaceChildren(),tone==='error'?4600:2600);
+}
+function setSaveStatus(state){
+ const status=$('#save-status');
+ if(status.parentElement.dataset.state===state)return;
+ status.parentElement.dataset.state=state;
+ status.textContent={saving:'Saving…',saved:'Saved locally',error:'Storage full'}[state];
+}
 function save(now=false,captureWorkspace=true){
  clearTimeout(dirtyTimer);
  if(captureWorkspace&&view!=='home'&&data?.sharedWorkspace)data.sharedWorkspace=workspaceSnapshot();
- $('#save-status').textContent='Saving…';
- const persist=()=>{try{localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(libraryKey,JSON.stringify(library));$('#save-status').textContent='Saved locally';return true;}catch{$('#save-status').textContent='Storage full';live('Storage is full. Export a project backup.');return false;}};
+ if(!now)setSaveStatus('saving');
+ const persist=()=>{try{localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(libraryKey,JSON.stringify(library));setSaveStatus('saved');return true;}catch{setSaveStatus('error');live('Storage is full. Export a project backup.','error');return false;}};
  if(now)return persist();
  dirtyTimer=setTimeout(persist,350);
 }
 function checkpoint(){undoStack.push(JSON.stringify(data));if(undoStack.length>24)undoStack.shift();redoStack=[];}
 function change(fn,shouldRender=true){checkpoint();fn();save();if(shouldRender)render();}
-function editHistory(direction){const from=direction==='undo'?undoStack:redoStack,to=direction==='undo'?redoStack:undoStack;if(!from.length){live(direction==='undo'?'Nothing to undo':'Nothing to redo');return;}to.push(JSON.stringify(data));data=JSON.parse(from.pop());save();selectedLine=null;render();}
+function editHistory(direction){const from=direction==='undo'?undoStack:redoStack,to=direction==='undo'?redoStack:undoStack;if(!from.length){live(direction==='undo'?'Nothing to undo':'Nothing to redo');return;}to.push(JSON.stringify(data));data=JSON.parse(from.pop());save();selectedLine=null;render();live(direction==='undo'?'Change undone':'Change restored','success');}
 function stats(){
  const words=data.scenes.flatMap(s=>[s.slug,...s.body.map(l=>l.text)]).join(' ').trim().split(/\s+/).filter(Boolean).length;
  const layout=SceneProjectExport.scriptLayout(data);
@@ -161,9 +179,16 @@ function stats(){
 }
 function switchView(next,tab){
  if(!data)next='home';
+ const previous=view+'/'+sub;
  view=next;sub=tab||({write:'Screenplay',board:'Story Map',cast:'Characters',production:'Breakdown',deck:'Pitch deck',notes:'Project notes'}[next]);navOpen=false;inspectorOpen=false;render();
+ if(previous!==view+'/'+sub)playWorkspaceEntrance();
  const hash=next==='home'?'':'#'+(next==='deck'?'pitch':next);
  if(location.hash!==hash)window.history.replaceState(null,'',location.pathname+location.search+hash);
+}
+function playWorkspaceEntrance(){
+ if(reducedMotion.matches)return;
+ const surface=view==='home'?$('.library-content'):$('#work > :is(.content-scroll,.paper-scroll,.deck-editor)');
+ surface?.animate([{opacity:.80},{opacity:1}],{duration:145,easing:'ease-out'});
 }
 function applyTheme(dark){
  document.documentElement.dataset.theme=dark?'dark':'light';
@@ -226,7 +251,8 @@ function renderLibrary(){
   '<div class="library-actions">'+tools+'</div></header>'+contents+'</div>';
 }
 function frame(tabs,actions=''){
- return '<div class="workspace-head"><div class="tabs"><div class="mobile-only">'+iconBtn('menu','nav','Show navigator')+'</div>'+tabs.map(t=>'<button class="tab '+(sub===t?'active':'')+'" data-action="tab" data-tab="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div><div class="head-actions">'+actions+'</div></div>';
+ const navigator=sceneRegisterOpen()?'':'<div class="mobile-only">'+iconBtn('menu','nav','Show navigator')+'</div>';
+ return '<div class="workspace-head"><div class="tabs">'+navigator+tabs.map(t=>'<button class="tab '+(sub===t?'active':'')+'" '+(sub===t?'aria-current="page" ':'')+'data-action="tab" data-tab="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div><div class="head-actions">'+actions+'</div></div>';
 }
 function section(title,description,action,body){
  return '<div class="content-scroll"><div class="content-inner"><div class="view-top"><div><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div>'+action+'</div>'+body+'</div></div>';
@@ -245,8 +271,9 @@ function render(){
  $('#open-project-title').textContent=data.title;
  $('#navigation').innerHTML=modules.map(([v,i,n])=>'<button class="rail-button '+(v===view?'active':'')+'" data-action="view" data-view="'+v+'" '+(v===view?'aria-current="page"':'')+'>'+ic(i)+'<span>'+n+'</span></button>').join('');
  const wide=view!=='write'||sub!=='Screenplay';
- $('.shell').className='shell '+(wide||inspectorHidden?'wide ':'')+(['cast','notes'].includes(view)||(view==='production'&&sub==='Production desk')?'no-nav ':'')+(focusMode&&!wide?'focus ':'')+(inspectorOpen?'show-inspector ':'')+(navOpen?'show-nav':'');
- renderNav();
+ const needsNavigator=!sceneRegisterOpen()&&!['cast','notes'].includes(view)&&!(view==='production'&&sub==='Production desk');
+ $('.shell').className='shell '+(wide||inspectorHidden?'wide ':'')+(needsNavigator?'':'no-nav ')+(focusMode&&!wide?'focus ':'')+(inspectorOpen?'show-inspector ':'')+(navOpen?'show-nav':'');
+ if(needsNavigator)renderNav();else $('#navigator').replaceChildren();
  if(view==='write')renderWrite();
  if(view==='board')renderBoard();
  if(view==='cast')renderCast();
@@ -274,8 +301,15 @@ function sceneList(){
  $('#scene-list').innerHTML=filtered.map(s=>{
   const n=number(sceneIndex(s.id)),label='Scene '+n+' · '+(s.slug||'Untitled scene');
   const digits=[...n].map(d=>'<img src="digits/'+d+'.png" alt="">').join('');
-  return '<button class="scene-item '+(s.id===selected?'active':'')+'" data-action="scene" data-id="'+s.id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"><span class="number">'+n+'</span><span class="compact-number" aria-hidden="true">'+digits+'</span><span class="scene-label"><strong>'+esc(s.slug||'UNTITLED SCENE')+'</strong><small>'+esc(s.synopsis||'No synopsis')+'</small></span><span class="dot '+lower(s.status)+'" title="'+esc(s.status)+'"></span></button>';
+  return '<button class="scene-item '+(s.id===selected?'active':'')+'" data-action="scene" data-id="'+s.id+'"'+(s.id===selected?' aria-current="true"':'')+(screenplayEditorOpen()?'':' aria-haspopup="dialog"')+' aria-label="'+esc(label)+'" title="'+esc(label)+'"><span class="number">'+n+'</span><span class="compact-number" aria-hidden="true">'+digits+'</span><span class="scene-label"><strong>'+esc(s.slug||'UNTITLED SCENE')+'</strong><small>'+esc(s.synopsis||'No synopsis')+'</small></span><span class="dot '+lower(s.status)+'" title="'+esc(s.status)+'"></span></button>';
  }).join('')||'<div class="empty">No matching scenes.</div>';
+}
+function highlightNavigatorScene(){
+ for(const button of document.querySelectorAll('.scene-item')){
+  const current=button.dataset.id===selected;
+  button.classList.toggle('active',current);
+  if(current)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+ }
 }
 function closeSceneMenu(restoreFocus=false){
  const menu=$('#scene-menu');
@@ -371,9 +405,62 @@ function renderInspector(){
 }
 function renderBoard(inWrite=false){
  if(!inWrite&&sub!=='Scene board'){renderStoryMap();return;}
- const cards=s=>'<article class="card" draggable="true" data-drag="'+s.id+'"><span class="pill">'+number(sceneIndex(s.id))+'</span><h3>'+esc(s.slug||'Untitled scene')+'</h3><p>'+esc(s.synopsis||'No synopsis yet.')+'</p><div class="card-actions">'+btn('file','open-script','Open script','mini','data-id="'+s.id+'"')+btn('edit','edit-scene','Edit','mini','data-id="'+s.id+'"')+'</div></article>';
- const board='<div class="board">'+statuses.map(k=>'<section class="lane" data-lane="'+k+'"><div class="lane-title"><span>'+k+'</span><span class="pill">'+data.scenes.filter(s=>s.status===k).length+'</span></div>'+data.scenes.filter(s=>s.status===k).map(cards).join('')+'</section>').join('')+'</div>';
- $('#work').innerHTML=frame(inWrite?writingTabs:visibleStoryMapTabs())+section('Scene board','Move scenes between writing stages.',btn('plus','add-scene','New scene','primary'),board);
+ const key=data.projectId+'/'+data.draftHistory.current.id;
+ if(sceneRegister.key!==key)Object.assign(sceneRegister,{key,stage:'All scenes',search:'',page:0});
+ $('#work').innerHTML=frame(inWrite?writingTabs:storyMapTabs)+
+  '<div class="content-scroll scene-register-scroll"><div class="content-inner scene-register">'+
+  '<header class="view-top"><h1>Scene board</h1>'+btn('plus','add-scene','New scene','primary')+'</header>'+
+  '<div class="scene-register-controls"><div id="scene-register-stages" role="group" aria-label="Filter by writing stage"></div>'+
+  '<label class="scene-register-search">'+ic('search')+'<input id="scene-register-search" type="search" aria-label="Search scene board" placeholder="Find a scene…" value="'+esc(sceneRegister.search)+'"></label></div>'+
+  '<div id="scene-register-results"></div></div></div>';
+ renderSceneRegister();
+}
+function renderSceneRegister(){
+ const counts=new Map(statuses.map(stage=>[stage,0]));
+ const query=sceneRegister.search.trim().toLowerCase();
+ const matching=data.scenes.map((scene,index)=>({scene,number:index+1})).filter(({scene,number})=>{
+  counts.set(scene.status,(counts.get(scene.status)||0)+1);
+  return (sceneRegister.stage==='All scenes'||scene.status===sceneRegister.stage)&&
+   (!query||[number,scene.slug,scene.synopsis].join(' ').toLowerCase().includes(query));
+ });
+ $('#scene-register-stages').innerHTML=['All scenes',...statuses].map(stage=>{
+  const isAll=stage==='All scenes';
+  return '<button type="button" class="scene-stage-filter" data-action="scene-register-stage" data-stage="'+esc(stage)+'" '+
+   (isAll?'':'data-lane="'+esc(stage)+'" ')+'aria-pressed="'+(sceneRegister.stage===stage)+'"><span>'+esc(stage)+'</span><span>'+ (isAll?data.scenes.length:counts.get(stage))+'</span></button>';
+ }).join('');
+ const total=matching.length;
+ const totalPages=Math.max(1,Math.ceil(total/scenesPerRegisterPage));
+ sceneRegister.page=Math.min(sceneRegister.page,totalPages-1);
+ const start=sceneRegister.page*scenesPerRegisterPage;
+ const rows=matching.slice(start,start+scenesPerRegisterPage).map(({scene,number})=>{
+  const key='data-id="'+esc(scene.id)+'"';
+  const title=scene.slug||'Untitled scene';
+  return '<li class="scene-register-row" draggable="true" data-drag="'+esc(scene.id)+'">'+
+   '<button class="scene-register-open" data-action="scene-detail" '+key+' aria-haspopup="dialog" aria-label="'+esc('Scene '+number+' · '+title)+'">'+
+   '<span class="scene-register-number">'+number+'</span><span class="scene-register-copy"><strong>'+esc(title)+'</strong>'+
+   (scene.synopsis?'<span>'+esc(scene.synopsis)+'</span>':'')+'</span></button>'+
+   '<select class="scene-register-status" data-register-status="'+esc(scene.id)+'" aria-label="Writing stage for scene '+number+'">'+opts(statuses,scene.status)+'</select>'+
+   iconBtn('file','open-script','Open scene '+number+' in screenplay',key)+
+   iconBtn('edit','edit-scene','Edit scene '+number,key)+'</li>';
+ }).join('');
+ const empty=query?'No scenes match this search.':'No scenes in this stage yet.';
+ const pageButton=(label,delta,disabled)=>btn(delta<0?'arrowUp':'arrowDown','scene-register-page',label,'mini',
+  'data-delta="'+delta+'"'+(disabled?' disabled':''));
+ const range=total?(start+1)+'–'+Math.min(start+scenesPerRegisterPage,total)+' of '+total+' scenes':'0 scenes';
+ $('#scene-register-results').innerHTML=rows?'<ol class="scene-register-list" start="'+(start+1)+'">'+rows+'</ol>'+
+  '<footer class="scene-register-pages"><span role="status">'+range+'</span>'+
+  (totalPages>1?'<div>'+pageButton('Previous',-1,sceneRegister.page===0)+pageButton('Next',1,sceneRegister.page===totalPages-1)+'</div>':'')+'</footer>':
+  '<p class="scene-register-empty">'+empty+'</p>';
+}
+function updateRegisterStage(scene,stage){
+ if(!scene||!statuses.includes(stage)||scene.status===stage)return;
+ const stageControl=document.activeElement?.dataset.registerStatus===scene.id;
+ change(()=>scene.status=stage);
+ if(stageControl){
+  const control=document.querySelector('[data-register-status="'+CSS.escape(scene.id)+'"]')||$('#scene-register-stages button[aria-pressed="true"]');
+  control?.focus({preventScroll:true});
+ }
+ live('Scene '+sceneNumber(scene.id)+' moved to '+stage,'success');
 }
 function renderCast(){
  const cards=data.characters.map(character=>'<div class="cast-record" data-cast-search="'+esc([character.name,character.role,character.casting?.actor].filter(Boolean).join(' ').toLowerCase())+'">'+characterCard(character)+'</div>').join('');
@@ -555,6 +642,7 @@ function sceneSelect(value){return '<label>Scene<select name="scene">'+data.scen
 const dialog=$('#dialog');
 function modal(html,present=false){
  dialog.className=present?'present':'';
+ dialog.removeAttribute('aria-label');
  dialog.innerHTML=html;if(!dialog.open)dialog.showModal();
 }
 function modalBox(title,content){
@@ -585,12 +673,41 @@ function scrollScene(sid,lineId){
  selected=sid;
  selectedLine=lineId||'heading-'+sid;
  syncFormatKeys(lineId?document.querySelector('[data-line="'+CSS.escape(lineId)+'"]')?.dataset.type||'scene':'scene');
- if(view==='write'&&sub==='Screenplay'){
+ if(screenplayEditorOpen()){
   const node=lineId?document.querySelector('[data-line="'+CSS.escape(lineId)+'"]'):$('#scene-'+CSS.escape(sid));
-  node?.scrollIntoView({block:'start',behavior:'smooth'});
-  if(lineId){document.querySelectorAll('.match').forEach(n=>n.classList.remove('match'));node?.classList.add('match');setTimeout(()=>node?.classList.remove('match'),2300);}
+  node?.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
+  document.querySelectorAll('.match,.scene-jump').forEach(n=>n.classList.remove('match','scene-jump'));
+  const highlight=lineId?'match':'scene-jump';
+  node?.classList.add(highlight);
+  setTimeout(()=>node?.classList.remove(highlight),1800);
  }
- sceneList();renderInspector();
+ highlightNavigatorScene();renderInspector();
+}
+function openSceneDetails(sceneId){
+ const scene=find(data.scenes,sceneId);
+ if(!scene)return;
+ selected=scene.id;selectedLine='heading-'+scene.id;
+ highlightNavigatorScene();renderInspector();
+ const original=Number.isInteger(scene.sourcePage)?' · Source page '+scene.sourcePage:'';
+ const index=sceneIndex(scene.id);
+ const key='data-id="'+esc(scene.id)+'"';
+ const details=scene.body.filter(block=>block.text.trim()).map(block=>'<div class="read-line '+esc(block.type)+'">'+esc(block.text)+'</div>').join('');
+ const tags=scene.tags.map(tag=>'<span class="pill" title="'+esc(tag.kind)+'">'+esc(tag.name)+'</span>').join(' ');
+ const notes=scene.notes?'<p class="scene-detail-note">'+esc(scene.notes)+'</p>':'';
+ const shots=data.shots.filter(shot=>shot.scene===scene.id).sort(sortShotNumbers);
+ const production=shots.length?'<details class="scene-detail-shots"><summary>'+shots.length+' '+(shots.length===1?'shot':'shots')+'</summary><ul>'+
+  shots.map(shot=>'<li>'+shotBadge(shot.size)+' '+esc(shot.description)+'</li>').join('')+'</ul></details>':'';
+ const nav=(label,offset,icon)=>btn(icon,'scene-detail',label,'mini',data.scenes[index+offset]?'data-id="'+esc(data.scenes[index+offset].id)+'"':'disabled');
+ modalBox(scene.slug||'Untitled scene','<div class="scene-detail-body"><p class="scene-detail-meta">Scene '+(index+1)+original+'</p>'+
+  (scene.synopsis?'<p class="scene-detail-synopsis">'+esc(scene.synopsis)+'</p>':'')+
+  (tags?'<div class="inspect-meta">'+tags+'</div>':'')+notes+production+
+  '<section class="scene-detail-script" aria-label="Scene text">'+(details||'<p class="empty">This scene has no lines yet.</p>')+'</section></div>'+
+  '<div class="scene-detail-actions">'+nav('Previous scene',-1,'arrowUp')+nav('Next scene',1,'arrowDown')+
+  btn('file','open-script','Open in screenplay','primary',key)+'</div>');
+ dialog.classList.add('scene-details-dialog');
+ dialog.setAttribute('aria-label','Scene '+(index+1)+' details');
+ dialog.querySelector('.dialog-head h2')?.setAttribute('tabindex','-1');
+ dialog.querySelector('.dialog-head h2')?.focus();
 }
 function projectSettings(){
  const key='type="button" data-id="'+esc(data.projectId)+'"';
@@ -604,7 +721,7 @@ function projectSettings(){
  const remove=data.realDemo?'':btn('trash','delete-project','Delete project','mini settings-delete',key);
  const advanced='<details class="beat-details"><summary>More project settings</summary>'+field('Draft label','draft',data.draft)+
   field('Logline','logline',data.logline,'textarea')+select('Budget currency','currency',currencies,data.currency)+'</details>';
- formBox('Project settings',art+field('Title','title',data.title,'text',true)+field('Written by','author',data.author)+info+advanced,'Save changes',f=>change(()=>Object.assign(data,f)),remove);
+ formBox('Project settings',art+field('Title','title',data.title,'text',true)+field('Written by','author',data.author)+info+advanced,'Save changes',f=>{change(()=>Object.assign(data,f));live('Project settings updated','success');},remove);
 }
 function titleCardDialog(project){
  const input='<label>Title card PNG<input type="file" name="image" accept="image/png" required></label>';
@@ -694,7 +811,8 @@ function selectProject(next){
  }else if(fromLibrary){selectedLine=null;}
  const snapshot=data.sharedWorkspace;
  const destination=snapshot&&Object.hasOwn(projectTabs,snapshot.view)?snapshot.view:'write';
- const tab=projectTabs[destination].includes(snapshot?.tab)?snapshot.tab:undefined;
+ const savedTab=snapshot?.tab==='Beat sheet'&&destination==='board'?beatSheetTab:snapshot?.tab;
+ const tab=projectTabs[destination].includes(savedTab)?savedTab:undefined;
  restoreWorkspace(snapshot);
  if(!save(true,false)){
   data=previous;library=previousLibrary;restoreWorkspace(view==='home'?null:data?.sharedWorkspace);save(true,false);render();
@@ -738,6 +856,7 @@ function sceneDialog(s){
  formBox(s?'Edit scene':'New scene',body,s?'Save':'Add scene',f=>{
   if(s)change(()=>{s.slug=f.slug.trim().toUpperCase();s.synopsis=f.synopsis;s.status=f.status;});
   else createScene(f);
+  live(s?'Scene updated':'Scene added','success');
  },s&&data.scenes.length>1?btn('trash','delete-scene','Delete','mini','type="button" data-id="'+s.id+'"'):'');
 }
 function entityDialog(kind,obj,values=obj,error=''){
@@ -848,13 +967,13 @@ function deckExport(){
 function exportProject(button){
  if(button.disabled)return;
  save(true);
- button.disabled=true;button.classList.add('is-busy');
+ button.disabled=true;button.classList.add('is-busy');button.setAttribute('aria-busy','true');
  const label=button.querySelector('span');if(label)label.textContent='Packing ZIP…';
  const project={...data,sharedWorkspace:workspaceSnapshot()}, name=filename(), extras={pitch:pitchHtml(),budget:budgetCsvText(),fountain:fountain(),notes:projectNotesHtml(data)};
  setTimeout(()=>{
-  try{download(name+'-project.zip',SceneProjectExport.bundle(project,extras),'application/zip');}
-  catch(error){console.error('Project export failed',error);live('Could not export this project.');}
-  finally{button.disabled=false;button.classList.remove('is-busy');if(label)label.textContent='Export project';}
+  try{download(name+'-project.zip',SceneProjectExport.bundle(project,extras),'application/zip');live('Project ZIP ready','success');}
+  catch(error){console.error('Project export failed',error);live('Could not export this project.','error');}
+  finally{button.disabled=false;button.classList.remove('is-busy');button.removeAttribute('aria-busy');if(label)label.textContent='Export project';}
  },20);
 }
 function exportModal(){
@@ -1034,6 +1153,9 @@ document.addEventListener('focusin',e=>{
 });
 document.addEventListener('input',e=>{
  const n=e.target;
+ if(n.id==='scene-register-search'){
+  sceneRegister.search=n.value;sceneRegister.page=0;renderSceneRegister();return;
+ }
  if(n.id==='cast-search'){
   const query=n.value.trim().toLowerCase();
   let matches=0;
@@ -1079,6 +1201,7 @@ document.addEventListener('focusout',e=>{
 });
 document.addEventListener('change',async e=>{
  const n=e.target;
+ if(n.dataset.registerStatus){updateRegisterStage(find(data.scenes,n.dataset.registerStatus),n.value);return;}
  if(n.dataset.layoutBar){
   const key=n.dataset.layoutBar;
   setLayout(n.checked?collapsedBars.filter(item=>item!==key):[...collapsedBars,key]);return;
@@ -1150,7 +1273,7 @@ document.addEventListener('keydown',e=>{
   return;
  }
  const node=e.target.closest('.line');
- if(cmd&&e.key.toLowerCase()==='z'&&node){e.preventDefault();editHistory(e.shiftKey?'redo':'undo');return;}
+ if(cmd&&e.key.toLowerCase()==='z'&&(node||!dialog.open&&e.target.closest('.idea-viewport'))){e.preventDefault();editHistory(e.shiftKey?'redo':'undo');return;}
  if(!node)return;
  const s=data.scenes.find(x=>x.id===node.dataset.scene);
  if(e.key==='Enter'){e.preventDefault();splitSelection(node,e,s);}
@@ -1176,7 +1299,7 @@ document.addEventListener('drop',e=>{
  e.preventDefault();target.classList.remove('over');
  if(dragged.scene&&target.dataset.lane){
   const s=data.scenes.find(x=>x.id===dragged.scene);
-  if(s&&s.status!==target.dataset.lane)change(()=>s.status=target.dataset.lane);
+  updateRegisterStage(s,target.dataset.lane);
  }else if(dragged.slide&&target.dataset.slideDrag&&dragged.slide!==target.dataset.slideDrag){
   const from=data.slides.findIndex(x=>x.id===dragged.slide),to=data.slides.findIndex(x=>x.id===target.dataset.slideDrag);
   if(from>=0&&to>=0)change(()=>{const [s]=data.slides.splice(from,1);data.slides.splice(to,0,s);slideId=s.id;});
@@ -1190,6 +1313,7 @@ function help(){
   ['Screenplay',[['Enter','Split the current line. After a character cue, create dialogue.'],['Shift + Enter','Split the current line and keep its format.'],['Tab','Cycle to the next line format.'],['Backspace','Remove an empty non-heading line and return to the previous line.'],['Ctrl / ⌘ + K','Find text across the screenplay.'],['Ctrl / ⌘ + S','Save now. Changes also autosave.'],['Ctrl / ⌘ + Z','Undo while writing.'],['Ctrl / ⌘ + Shift + Z','Redo while writing.']]],
   ['Script elements · Alt on Windows/Linux, Option on macOS',format],
   ['Panels and presentation',[['Ctrl / ⌘ + Shift + L','Hide or restore workspace controls.'],['Right-click / Shift + F10','Open the scene menu to expand or delete the focused scene.'],['← / →','Resize a focused divider. In presentation mode, move between slides.'],['Home / End','Move a focused divider to its minimum or maximum width.'],['Space','Advance to the next slide in presentation mode.'],['Esc','Close a menu or dialog, or exit presentation mode.']]],
+  ['Idea board',[['Drag background','Pan around the board.'],['Arrow keys','Move a focused grip, resize handle, or arrow handle. Hold Shift for larger steps.'],['Ctrl / ⌘ + Z','Undo your last change while the board is focused.'],['Esc','Cancel the connection you are drawing.']]],
   ['Project commands',[['Drafts','Open a draft or branch it to create an editable copy.'],['Revisions','Save, restore or branch a screenplay snapshot.'],['Shots','View and edit the current scene’s shots beside the screenplay.'],['Produce → Shot list','Plan the same shots by scene, equipment and completion status.'],['Export project','Download deliverables and an editable project with its layout.'],['Projects → Import project','Open a SCENE ZIP or JSON backup as a separate project.'],['Dark mode / Light mode','Change the room’s appearance.']]]
  ];
  const content=groups.map(([title,rows],index)=>'<section class="help-group"><h3>'+esc(title)+'</h3><dl>'+rows.map(([command,meaning])=>'<div><dt>'+(index===3?'<b>'+esc(command)+'</b>':'<kbd class="kbd">'+esc(command)+'</kbd>')+'</dt><dd>'+esc(meaning)+'</dd></div>').join('')+'</dl></section>').join('');
@@ -1207,7 +1331,7 @@ function doAction(a,b){
  const i=b.dataset.id;
  switch(a){
  case 'home':openLibrary();break;
- case 'real-demos':showRealDemos=true;render();break;
+ case 'real-demos':showRealDemos=true;render();playWorkspaceEntrance();break;
  case 'import-real-demo':startImport(true,true);break;
  case 'restore-demo':{
   if([data,...library].some(p=>p?.demo))break;
@@ -1244,29 +1368,35 @@ function doAction(a,b){
  case 'delete-project':{const p=libraryProjects().find(p=>p.projectId===i);if(p)confirmDeleteProject(p);break;}
  case 'title-card':{const p=libraryProjects().find(p=>p.projectId===i);if(p)titleCardDialog(p);break;}
  case 'remove-title-card':{const p=libraryProjects().find(p=>p.projectId===i);if(p){closeModal();delete p.titleCard;save(true);render();}break;}
- case 'view':switchView(b.dataset.view);break;
+ case 'view':switchView(b.dataset.view);$('.rail-button.active')?.focus({preventScroll:true});break;
  case 'format':setLineType(b.dataset.format);break;
- case 'tab':sub=b.dataset.tab;render();break;
+ case 'tab':
+  if(sub!==b.dataset.tab){sub=b.dataset.tab;render();playWorkspaceEntrance();$('.workspace-head .tab.active')?.focus({preventScroll:true});}
+  break;
  case 'inspect':inspect=b.dataset.tab;renderInspector();$('.shot-panel-toggle')?.setAttribute('aria-pressed',String(inspect==='Shots'));break;
  case 'shot-panel':inspect='Shots';inspectorHidden=false;focusMode=false;inspectorOpen=true;navOpen=false;render();break;
  case 'show-production-shots':filter=selected;switchView('production','Shot list');break;
  case 'focus':focusMode=!focusMode;render();break;
  case 'inspector':if(matchMedia('(max-width: 990px)').matches){inspectorOpen=!inspectorOpen;navOpen=false;}else{inspectorHidden=!inspectorHidden;if(focusMode)focusMode=false;}render();break;
  case 'nav':navOpen=!navOpen;inspectorOpen=false;render();break;
- case 'scene':navOpen=false;$('.shell').classList.remove('show-nav');scrollScene(i);break;
+ case 'scene':
+  navOpen=false;$('.shell').classList.remove('show-nav');
+  if(screenplayEditorOpen())scrollScene(i);else openSceneDetails(i);
+  break;
+ case 'scene-detail':openSceneDetails(i);break;
+ case 'scene-register-stage':
+  sceneRegister.stage=b.dataset.stage;sceneRegister.page=0;renderSceneRegister();
+  $('#scene-register-stages button[aria-pressed="true"]')?.focus({preventScroll:true});break;
+ case 'scene-register-page':
+  sceneRegister.page+=Number(b.dataset.delta);renderSceneRegister();
+  $('.scene-register-scroll').scrollTop=0;
+  $('.scene-register-open')?.focus({preventScroll:true});break;
  case 'expand-scene':{
   closeSceneMenu();
-  if(!find(data.scenes,i))break;
-  if($('#navigator').clientWidth<=106){
-   resizeShell.style.removeProperty('--navigator-width');
-   if(!data?.sharedWorkspace)localStorage.removeItem('scene.pane-width.navigator');
-  }
-  focusMode=false;
-  switchView('write');
-  scrollScene(i);
+  openSceneDetails(i);
   break;
  }
- case 'open-script':selected=i;switchView('write');scrollScene(i);break;
+ case 'open-script':closeModal();selected=i;switchView('write');scrollScene(i);break;
  case 'add-scene':sceneDialog();break;
  case 'edit-scene':if(i)selected=i;sceneDialog(getScene());break;
  case 'move-scene-up':moveScene(getScene(),-1);break;
@@ -1346,7 +1476,8 @@ function route(){
  if(!data||!Object.hasOwn(projectTabs,next)){switchView('home');return;}
  const snapshot=data.sharedWorkspace;
  if(snapshot)restoreWorkspace(snapshot);
- switchView(next,snapshot?.view===next&&projectTabs[next].includes(snapshot.tab)?snapshot.tab:undefined);
+ const tab=snapshot?.tab==='Beat sheet'&&next==='board'?beatSheetTab:snapshot?.tab;
+ switchView(next,snapshot?.view===next&&projectTabs[next].includes(tab)?tab:undefined);
 }
 window.addEventListener('hashchange',route);
 route();
@@ -1369,6 +1500,11 @@ function refreshReferenceProject(project,reference,patch){
  }
  const existing=new Set(project.characters.map(character=>character.id));
  project.characters.push(...reference.characters.filter(character=>!existing.has(character.id)).map(character=>structuredClone(character)));
+ if(!project.storyMap.beatSheet&&reference.storyMap.beatSheet)project.storyMap.beatSheet=structuredClone(reference.storyMap.beatSheet);
+ if(!project.storyMap.canvas&&reference.storyMap.canvas){
+  project.storyMap.canvas=structuredClone(reference.storyMap.canvas);
+  pruneIdeaBoard(project.storyMap);
+ }
  project.source={...project.source,revision:reference.source.revision};
  return true;
 }
