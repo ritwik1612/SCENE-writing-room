@@ -1,6 +1,6 @@
 {
   "name": "scene-writing-room",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "An offline screenwriting and film production app",
   "main": "desktop/main.cjs",
   "scripts": {

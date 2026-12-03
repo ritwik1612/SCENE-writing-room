@@ -39,7 +39,7 @@ function openWritingRoom() {
     minWidth: 460,
     minHeight: 550,
     icon: path.join(__dirname, 'icon.ico'),
-    backgroundColor: '#211d1b',
+    backgroundColor: '#000000',
     show: false,
     webPreferences: {
       nodeIntegration: false,

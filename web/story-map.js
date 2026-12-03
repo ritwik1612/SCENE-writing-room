@@ -63,6 +63,7 @@ function validStoryMap(map) {
  const lanes = new Set(map.lanes.map(lane => lane.id));
  if (lanes.size !== map.lanes.length || !map.beats.every(beat => beat && token(beat.id) && lanes.has(beat.lane) &&
   ['title', 'summary', 'goal', 'obstacle', 'turn', 'threads'].every(key => typeof beat[key] === 'string') &&
+  (beat.image===undefined||typeof beat.image==='string'&&(!beat.image||safePhoto(beat.image))) &&
   (beat.scene === '' || token(beat.scene)) && (beat.setup === undefined || typeof beat.setup === 'boolean'))) return false;
  const beats = new Set(map.beats.map(beat => beat.id));
  const sheet=map.beatSheet;
@@ -77,6 +78,11 @@ const beatThreads = beat => beat.threads.split(',').map(thread => thread.trim())
 
 function mapButton(action, label, iconName, attributes = '', cls = 'outline-button') {
  return btn(iconName, 'story-map', label, cls, 'type="button" data-map="' + action + '" ' + attributes);
+}
+function beatImagePreview(beat){
+ const image=safePhoto(beat.image);
+ return image?'<button type="button" class="beat-image-preview" data-action="story-map" data-map="view-image" data-id="'+esc(beat.id)+
+  '" aria-label="View image for '+esc(beat.title)+'" aria-haspopup="dialog"><img alt="" src="'+image+'" loading="lazy"></button>':'';
 }
 
 function missingStoryPayoffs(map, positions) {
@@ -96,6 +102,7 @@ function beatCard(beat, position, needsPayoff) {
   '<div class="beat-card-top"><span class="beat-number">' + position + '</span>' +
   (scene ? '<span class="beat-linked">Scene ' + sceneNumber(scene.id) + '</span>' : '<span class="beat-unwritten">Unlinked beat</span>') + '</div>' +
   '<h3>' + mapButton('edit', beat.title, null, attributes, 'beat-open') + '</h3>' +
+  beatImagePreview(beat) +
   (needsPayoff ? '<span class="beat-warning">Payoff missing</span>' : '') +
   (beat.summary ? '<p>' + esc(beat.summary) + '</p>' : '') + (beat.turn ? '<p class="beat-turn"><strong>Turn</strong> ' + esc(beat.turn) + '</p>' : '') +
   (tags ? '<div class="beat-tags">' + tags + '</div>' : '') + '<div class="beat-tools">' +
@@ -249,6 +256,7 @@ function mapSelect(label, name, entries, selectedValue) {
 
 function beatDialog(beat, laneId) {
  const map = data.storyMap;
+ const projectId=data.projectId;
  const values = beat || { title:'', summary:'', goal:'', obstacle:'', turn:'', threads:'', scene:'' };
  const lane = values.lane || laneId || map.lanes[0].id;
  const linked = data.scenes.some(scene=>scene.id===values.scene) ? values.scene : '';
@@ -256,6 +264,9 @@ function beatDialog(beat, laneId) {
  const body = field('Beat title','title',values.title,'text',true) +
   mapSelect('Sequence','lane',map.lanes.map(entry=>[entry.id,entry.title]),lane) +
   field('What happens?','summary',values.summary,'textarea') +
+  '<div class="beat-image-input">'+(safePhoto(values.image)?'<img src="'+safePhoto(values.image)+'" alt="Current card image">':'')+
+  '<div>'+imageUpload(safePhoto(values.image)?'Replace card image':'Card image (optional)','image')+
+  (safePhoto(values.image)?'<label class="beat-create"><input type="checkbox" name="removeImage"> Remove image</label>':'')+'</div></div>'+
   '<details class="beat-details"><summary>Goal, obstacle, and turn</summary>' +
   field('What does the character want?','goal',values.goal) + field('What gets in the way?','obstacle',values.obstacle) +
   field('What changes by the end?','turn',values.turn) + '</details>' +
@@ -265,18 +276,26 @@ function beatDialog(beat, laneId) {
   (!linked ? field('Scene heading if creating one','slug','INT. NEW LOCATION - DAY') : '');
  const attributes = 'data-id="'+esc(beat?.id || '')+'"';
  const remove = beat ? mapButton('delete-beat','Delete beat','trash',attributes,'mini') : '';
- formBox(beat?'Edit beat':'Add beat',body,beat?'Save beat':'Add beat',values=>{
+ formBox(beat?'Edit beat':'Add beat',body,beat?'Save beat':'Add beat',async values=>{
   const title = values.title.trim();
   if (!title) { live('Enter a title for the beat.'); return; }
   const { lane, summary, goal, obstacle, turn, threads, scene: sceneId, slug } = values;
   const needsScene = !sceneId && values.createScene;
   const linkedScene = needsScene ? scene(id(),(slug.trim() || 'INT. NEW LOCATION - DAY').toUpperCase(),summary || title,'Outlined',[['action','']]) : null;
-  const entry = {id:beat?.id || id(),title,lane,summary,goal,obstacle,turn,threads,scene:linkedScene?.id || sceneId,setup:!!values.setup};
-  change(()=>{
-   if (linkedScene) data.scenes.push(linkedScene);
-   if (beat) Object.assign(beat,entry); else map.beats.push(entry);
-  });
-  if (linkedScene) live('Screenplay scene created');
+  let image=values.removeImage?'':beat?.image||'';
+  if(values.image.size){
+   try{image=await referencePhoto(values.image,760);}
+   catch(error){live(error.message,'error');return;}
+  }
+  if(data?.projectId!==projectId||data.storyMap!==map)return;
+  const entry = {id:beat?.id || id(),title,lane,summary,goal,obstacle,turn,threads,scene:linkedScene?.id || sceneId,setup:!!values.setup,image};
+  const previous=data;
+  const updated={...data,storyMap:{...map,beats:beat?map.beats.map(row=>row.id===beat.id?entry:row):[...map.beats,entry]},
+   scenes:linkedScene?[...data.scenes,linkedScene]:data.scenes};
+  data=updated;
+  if(!save(true)){data=previous;save(true);live('Could not save the card. Local storage is full.','error');return;}
+  data=previous;checkpoint();data=updated;
+  render();live(linkedScene?'Screenplay scene created':beat?'Card updated':'Card added','success');
  },remove);
 }
 
@@ -296,6 +315,13 @@ function handleStoryMapAction(button) {
  const map = data.storyMap, key = button.dataset.id;
  const beat = find(map.beats,key), lane = find(map.lanes,key);
  switch(button.dataset.map){
+ case 'view-image':
+  if(beat&&safePhoto(beat.image)){
+   modalBox(beat.title,'<figure class="beat-image-full"><img src="'+safePhoto(beat.image)+'" alt="'+esc('Reference image for '+beat.title)+'"></figure>'+
+    '<div class="dialog-actions">'+mapButton('edit','Edit card','edit','data-id="'+esc(beat.id)+'"')+'</div>');
+   dialog.classList.add('beat-image-dialog');
+  }
+  break;
  case 'enable-template':enableBeatSheet();break;
  case 'template': templateDialog();break;
  case 'edit-template-beat':templateBeatDialog(Number(key));break;

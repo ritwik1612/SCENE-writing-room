@@ -1487,6 +1487,29 @@ function referenceFingerprint(value){
  for(let i=0;i<json.length;i++)hash=Math.imul(hash^json.charCodeAt(i),16777619);
  return (hash>>>0).toString(16);
 }
+function refreshReferenceStoryMap(current,reference,baseline){
+ if(referenceFingerprint(current)===baseline.map)return structuredClone(reference);
+ const currentIds=new Set(current.beats.map(beat=>beat.id));
+ const incoming=new Map(reference.beats.map(beat=>[beat.id,beat]));
+ const additions=reference.beats.filter(beat=>!Object.hasOwn(baseline.beats,beat.id)&&!currentIds.has(beat.id));
+ const lanes=new Set(current.lanes.map(lane=>lane.id));
+ const beats=[...current.beats.map(beat=>incoming.has(beat.id)&&referenceFingerprint(beat)===baseline.beats[beat.id]?
+  {...structuredClone(incoming.get(beat.id)),lane:beat.lane}:beat),
+  ...additions.map(beat=>({...structuredClone(beat),lane:lanes.has(beat.lane)?beat.lane:current.lanes[0].id}))];
+ const beatIDs=new Set(beats.map(beat=>beat.id));
+ const linkIDs=new Set(current.links.map(link=>link.id));
+ const addedLinks=reference.links.filter(link=>!baseline.links.includes(link.id)&&!linkIDs.has(link.id)&&beatIDs.has(link.from)&&beatIDs.has(link.to));
+ const canvas=current.canvas||structuredClone(reference.canvas);
+ if(current.canvas&&additions.length){
+  const highest=Math.max(200,...Object.values(canvas.rects).map(box=>box.y+box.h));
+  additions.forEach((beat,index)=>{
+   canvas.rects[beat.id]={x:45+(index%3)*270,y:highest+65+Math.floor(index/3)*245,w:235,h:184};
+  });
+ }
+ const plan={...current,beats,links:[...current.links,...structuredClone(addedLinks)],canvas};
+ pruneIdeaBoard(plan);
+ return plan;
+}
 function refreshReferenceProject(project,reference,patch){
  if(!project?.realDemo||project.projectId!==reference.projectId||(project.source?.revision||0)>=reference.source.revision)return false;
  const unchanged=(value,before)=>referenceFingerprint(value)===before;
@@ -1500,6 +1523,7 @@ function refreshReferenceProject(project,reference,patch){
  }
  const existing=new Set(project.characters.map(character=>character.id));
  project.characters.push(...reference.characters.filter(character=>!existing.has(character.id)).map(character=>structuredClone(character)));
+ if(patch.plan)project.storyMap=refreshReferenceStoryMap(project.storyMap,reference.storyMap,patch.plan);
  if(!project.storyMap.beatSheet&&reference.storyMap.beatSheet)project.storyMap.beatSheet=structuredClone(reference.storyMap.beatSheet);
  if(!project.storyMap.canvas&&reference.storyMap.canvas){
   project.storyMap.canvas=structuredClone(reference.storyMap.canvas);

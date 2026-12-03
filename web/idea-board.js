@@ -63,7 +63,7 @@ function renderIdeaBoard(){
  const draftLayouts=new Map(beats.map((beat,index)=>{
   const stored=Object.hasOwn(map.canvas?.rects||{},beat.id)?map.canvas.rects[beat.id]:null;
   const col=index%3,row=Math.floor(index/3);
-  return [beat.id,stored||{x:40+col*292,y:52+row*218+(col===1?52:0),...ideaCardSize}];
+  return [beat.id,stored||{x:40+col*292,y:52+row*238+(col===1?42:0),...ideaCardSize,h:beat.image?218:ideaCardSize.h}];
  }));
  const bends=new Map(Object.entries(map.canvas?.bends||{}));
  const links=new Map(map.links.map(link=>[link.id,link]));
@@ -75,7 +75,8 @@ function renderIdeaBoard(){
    '<header class="idea-card-top"><button class="idea-drag" type="button" data-board-move aria-label="Move '+label+'" title="Drag to move or use arrow keys">⠿</button>'+
    '<button type="button" class="idea-card-title" data-board-edit>'+label+'</button>'+
    '<button type="button" class="idea-port" data-board-port aria-label="Connect '+label+'" title="Connect this card">↗</button></header>'+
-   '<div class="idea-card-body">'+(beat.summary?'<p>'+esc(beat.summary)+'</p>':'')+
+   '<div class="idea-card-body">'+beatImagePreview(beat)+(beat.summary?'<p>'+esc(beat.summary)+'</p>':'')+
+   (beat.turn?'<p class="idea-card-turn"><strong>Turn</strong> '+esc(beat.turn)+'</p>':'')+
    (missing.has(beat.id)?mapButton('payoff','Payoff missing',null,'data-id="'+esc(beat.id)+'"','beat-warning'):'')+
    (scene?btn('file','scene-detail','Scene '+sceneNumber(scene.id),'mini','data-id="'+esc(scene.id)+'" aria-haspopup="dialog"'):'')+'</div>'+
    '<button type="button" class="idea-resize" data-board-resize aria-label="Resize '+label+'" title="Drag to resize or use arrow keys"></button></article>';
