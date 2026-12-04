@@ -8,7 +8,7 @@ const origin = 'scene://writing-room';
 const webDirectory = path.join(__dirname, '..', 'web');
 const files = new Set([
   'index.html', 'app.js', 'drafts.js', 'project-export.js', 'story.js', 'story-map.js', 'idea-board.js', 'screenplay.js', 'final-script.js', 'production-desk.js',
-  'style.css', 'typewriter.css', 'scene.css', 'studio.css', 'scene-logo.png'
+  'style.css', 'typewriter.css', 'scene.css', 'studio.css', 'scene-logo.png', 'reference-demos.json'
 ]);
 
 protocol.registerSchemesAsPrivileged([{

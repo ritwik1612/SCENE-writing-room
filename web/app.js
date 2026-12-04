@@ -101,6 +101,7 @@ const libraryKey='scenehouse.library.v1';
 let data;
 let library=[];
 let localRealDemos=[];
+let bundledRealDemos=[];
 let showRealDemos=false;
 try{
  const stored=localStorage.getItem(key);
@@ -223,7 +224,11 @@ function openLibrary(){
 }
 function libraryProjects(){
  const seen=new Set();
- return [data,...library,...localRealDemos].filter(p=>p?.projectId&&!seen.has(p.projectId)&&seen.add(p.projectId));
+ return [data,...library,...localRealDemos,...bundledRealDemos].filter(project=>{
+  if(!project?.projectId)return false;
+  const key=project.realDemo&&project.source?.file?'reference:'+project.source.file:project.projectId;
+  return !seen.has(key)&&!!seen.add(key);
+ });
 }
 function projectArtwork(project,index=0){
  const art=safePhoto(project.titleCard);
@@ -1532,16 +1537,24 @@ function refreshReferenceProject(project,reference,patch){
  project.source={...project.source,revision:reference.source.revision};
  return true;
 }
-if(location.protocol==='scene:'){
- fetch('real-demos.json').then(response=>response.json()).then(projects=>{
-  if(!Array.isArray(projects))return;
+async function loadDemoCatalog(file){
+ try{
+  const response=await fetch(file);
+  const projects=response.ok?await response.json():[];
+  return Array.isArray(projects)?projects.filter(project=>project?.realDemo&&project.projectId&&validBackup(project)):[];
+ }catch(error){console.warn('Could not load reference demos from '+file,error);return [];}
+}
+Promise.all([
+ loadDemoCatalog('reference-demos.json'),
+ location.protocol==='scene:'?loadDemoCatalog('real-demos.json'):[]
+]).then(([bundled,local])=>{
+  bundledRealDemos=bundled.map(normaliseProject);
   let refreshed=false;
-  localRealDemos=projects.filter(project=>project?.realDemo&&project.projectId&&validBackup(project)).map(project=>{
+  localRealDemos=local.map(project=>{
    const {referencePatch,...reference}=project;
    if(referencePatch)for(const cached of [data,...library])refreshed=refreshReferenceProject(cached,reference,referencePatch)||refreshed;
    return normaliseProject(reference);
   });
   if(refreshed)save(true);
   if(view==='home'||refreshed)render();
- }).catch(error=>console.warn('Could not load local reference demos',error));
-}
+}).catch(error=>console.warn('Could not refresh reference demos',error));
