@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
 
@@ -16,11 +17,16 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true }
 }]);
 
+function referenceFile(name) {
+  const installed = path.join(process.resourcesPath, 'full-reference-demos', name);
+  return fs.existsSync(installed) ? installed : path.join(app.getPath('userData'), 'real-demos', name);
+}
+
 function serveApp(request) {
   const url = new URL(request.url);
   const name = url.pathname.slice(1) || 'index.html';
   if (url.hostname === 'writing-room' && name === 'real-demos.json') {
-    const catalog = path.join(app.getPath('userData'), 'real-demos', 'projects.json');
+    const catalog = referenceFile('projects.json');
     return net.fetch(pathToFileURL(catalog).href).catch(() => new Response('[]', {
       headers: { 'Content-Type': 'application/json' }
     }));
@@ -52,7 +58,7 @@ function openWritingRoom() {
     const link = new URL(url);
     const source = link.pathname.match(/^\/demo-source\/([a-z0-9-]{1,60}\.pdf)$/);
     if (link.protocol === 'scene:' && link.hostname === 'writing-room' && source) {
-      const filename = path.join(app.getPath('userData'), 'real-demos', source[1]);
+      const filename = referenceFile(source[1]);
       shell.openPath(filename).then(error => { if (error) console.error(error); }).catch(console.error);
     }
     if (link.origin === 'https://commons.wikimedia.org' &&

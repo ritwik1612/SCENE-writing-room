@@ -20,6 +20,8 @@ npm run build:win
 
 The Windows x64 setup wizard and portable executable are written to `release/`. The installer defaults to Program Files and offers a folder picker. The executables are unsigned.
 
+To build a private reference installer, set `SCENE_FULL_DEMOS_PATH` to a directory containing `projects.json` and its original PDFs. Run `npx electron-builder --win nsis --x64 --config electron-builder.full.cjs`. Keep that reference directory outside this repository.
+
 **Projects → REAL DEMOS** includes study editions of *Ee Nagaraniki Emaindi*, *The Batman*, and *The Prestige*. These editions contain story analysis, beat sheets, cast profiles, and planning notes. Original screenplay files are separate.
 
 Browser and desktop copies save data separately on their own device. To transfer a project, export its ZIP or JSON backup and open **Projects → Import project** in the other copy.

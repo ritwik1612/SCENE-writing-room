@@ -1544,17 +1544,43 @@ async function loadDemoCatalog(file){
   return Array.isArray(projects)?projects.filter(project=>project?.realDemo&&project.projectId&&validBackup(project)):[];
  }catch(error){console.warn('Could not load reference demos from '+file,error);return [];}
 }
+function referenceContents(project){
+ const {title,author,draft,logline,currency,scenes,characters,slides,notes,shots,schedule,budget,revisions,storyMap,productionDesk,titlePage,titleCard,finalScript}=project;
+ return {title,author,draft,logline,currency,scenes,characters,slides,notes,shots,schedule,budget,revisions,storyMap,productionDesk,titlePage,titleCard,finalScript};
+}
+function upgradeCachedReference(cached,full,known){
+ if(!cached?.realDemo||!full||(cached.source?.revision||0)>=full.source.revision)return cached;
+ const content=referenceFingerprint(referenceContents(cached));
+ const preserve=(cached.draftHistory?.archived?.length||0)>0||cached.sharedWorkspace||!known.has(content);
+ if(preserve)return {...cached,projectId:id(),realDemo:false,title:cached.title+' (saved copy)'};
+ return normaliseProject(structuredClone(full));
+}
 Promise.all([
  loadDemoCatalog('reference-demos.json'),
  location.protocol==='scene:'?loadDemoCatalog('real-demos.json'):[]
 ]).then(([bundled,local])=>{
   bundledRealDemos=bundled.map(normaliseProject);
   let refreshed=false;
+  const previousReferences=new Map();
   localRealDemos=local.map(project=>{
-   const {referencePatch,...reference}=project;
+   const {referencePatch,previousReference,...reference}=project;
+   if(reference.source?.edition==='full'&&typeof previousReference==='string')previousReferences.set(reference.source.file,previousReference);
    if(referencePatch)for(const cached of [data,...library])refreshed=refreshReferenceProject(cached,reference,referencePatch)||refreshed;
    return normaliseProject(reference);
   });
+  function updateCached(cached){
+   const file=cached?.source?.file;
+   const full=file&&previousReferences.has(file)&&localRealDemos.find(project=>project.source?.file===file);
+   if(!full)return cached;
+   const known=new Set([previousReferences.get(file)]);
+   const study=bundledRealDemos.find(project=>project.source?.file===file);
+   if(study)known.add(referenceFingerprint(referenceContents(study)));
+   const updated=upgradeCachedReference(cached,full,known);
+   refreshed=updated!==cached||refreshed;
+   return updated;
+  }
+  data=updateCached(data);
+  library=library.map(updateCached);
   if(refreshed)save(true);
   if(view==='home'||refreshed)render();
 }).catch(error=>console.warn('Could not refresh reference demos',error));
